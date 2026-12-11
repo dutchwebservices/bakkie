@@ -18,34 +18,17 @@ For an agent-assisted integration, install the Bakkie skills and ask your coding
 agent to connect the current app to Bakkie:
 
 ```bash
-curl -fsSL https://baas.dutchwebservices.com/skills/install.sh | sh
+curl -fsSL https://dashboard.dutchwebservices.com/skills/install.sh | sh
 ```
 
 The `bakkie-typescript-integration` skill inspects the runtime's OpenAPI
 document, adds typed client code, and verifies the real app flow, including
 that a second user can't read the first user's data.
 
-### Coming from `@dutchwebservices/baas-runtime`
-
-This package was called `@dutchwebservices/baas-runtime`. Change the import to
-`bakkie`; nothing else has to change. The older names keep working next to the
-new ones:
-
-| Bakkie name | Older name, still supported |
-| --- | --- |
-| `createBakkieClient` | `createBaasClient` |
-| `createBakkieRuntime` | `createBaasRuntime` |
-| `BakkieClient`, `BakkieError`, `BakkieRuntime` | `BaaSClient`, `BaaSError`, `BaaSRuntime` |
-| `BAKKIE_URL`, `BAKKIE_APP_URL`, `VITE_BAKKIE_URL`, `NEXT_PUBLIC_BAKKIE_URL` | `BAAS_URL`, `BAAS_APP_URL`, `VITE_BAAS_URL`, `NEXT_PUBLIC_BAAS_URL` |
-| `BAKKIE_RUNTIME_URL`, `BAKKIE_RUNTIME_TOKEN` | `BAAS_RUNTIME_URL`, `BAAS_RUNTIME_TOKEN` |
-| `bakkie` command | `baas-cli` command |
-
-When both are set, the Bakkie name wins.
-
 ## Application client
 
-Use `createBaasClient` in browser code, server code, or a BFF. It only uses an
-end-user access token or a machine token. Never put `BAKKIE_RUNTIME_TOKEN` (or `BAAS_RUNTIME_TOKEN`) in
+Use `createBakkieClient` in browser code, server code, or a BFF. It only uses an
+end-user access token or a machine token. Never put `BAKKIE_RUNTIME_TOKEN` in
 browser-delivered environment variables.
 
 ```ts
@@ -68,7 +51,7 @@ const order = await orders.create({ title: "Website order", total: 49, status: "
 const mine = await orders.list({ limit: 50 });
 ```
 
-`createBaasClient` includes:
+`createBakkieClient` includes:
 
 - `entities.collection<T>(name)` for typed list/get/create/update/delete
 - `auth` for sign-in, session state, current user, machine-token exchange, and
@@ -108,9 +91,8 @@ const report = await bakkie.functions.invoke<{ total: number }>("/reports/daily"
 ## Server connection, users, service accounts, storage, cache, schemas, telemetry, and settings
 
 Use the separate server-only helper after `bakkie runtime connect`. The CLI
-writes `BAAS_RUNTIME_URL`, `BAAS_RUNTIME_TOKEN`, and the generated runtime's
-`BAAS_APP_URL` to a private `.env.local` file. The SDK reads those names as well
-as their `BAKKIE_` equivalents.
+writes `BAKKIE_RUNTIME_URL`, `BAKKIE_RUNTIME_TOKEN`, and the generated runtime's
+`BAKKIE_APP_URL` to a private `.env.local` file.
 
 ```ts
 import { createBakkieRuntime } from "bakkie";
@@ -190,7 +172,7 @@ const runtime = createBakkieRuntime({
       const current = await schemaService.describe();
       return {
         revision: current.revision,
-        schema: { entities: current.collections.map(toBaasSchemaCollection) },
+        schema: { entities: current.collections.map(toBakkieSchemaCollection) },
       };
     },
     async apply({ schema, expectedRevision }) {
@@ -200,14 +182,14 @@ const runtime = createBakkieRuntime({
       });
       return {
         revision: applied.revision,
-        schema: { entities: applied.collections.map(toBaasSchemaCollection) },
+        schema: { entities: applied.collections.map(toBakkieSchemaCollection) },
       };
     },
   },
   functions: {
     async list() {
       return functionRegistry.listPublic().then((functions) =>
-        functions.map(toBaasFunction),
+        functions.map(toBakkieFunction),
       );
     },
     async invoke(functionRef, { payload }) {
@@ -216,7 +198,7 @@ const runtime = createBakkieRuntime({
       return { result, duration_ms: Date.now() - startedAt };
     },
     async update(functionRef, changes) {
-      return toBaasFunction(
+      return toBakkieFunction(
         await functionRegistry.updateAdminSettings(functionRef, changes),
       );
     },
@@ -413,7 +395,7 @@ readiness check for the running service; never return a hardcoded `true`.
 automatically verifies `service-accounts`, `storage` automatically verifies
 `blob-storage`, `cache` automatically verifies Application Cache, `schema`
 automatically verifies `schema-builder`, `functions` automatically verifies
-`baas-functions`, `cron` automatically verifies schedule management, and
+`bakkie-functions`, `cron` automatically verifies schedule management, and
 `webhooks` automatically verifies webhook management. `eventStream`
 automatically verifies Event Stream management, and `logsAdapter` verifies
 connected Application Logs. The remaining supported
@@ -422,7 +404,7 @@ A `service-accounts` probe is diagnostic-only and never unlocks credential
 management; only the explicit adapter does.
 A `redis` probe is likewise diagnostic-only and never unlocks Application
 Cache; only the explicit `cache` adapter does.
-A `baas-functions` or `cron` probe is diagnostic-only and never unlocks
+A `bakkie-functions` or `cron` probe is diagnostic-only and never unlocks
 management; only the explicit adapter does.
 A `webhooks` probe is diagnostic-only and never unlocks subscription
 management; only the explicit adapter does.
@@ -579,7 +561,7 @@ bakkie events status PROJECT_ID
 bakkie events channels PROJECT_ID
 bakkie events list PROJECT_ID --channel smoke --limit 25
 bakkie events publish PROJECT_ID --channel smoke \
-  --event-type smoke.event --payload '{"source":"baas-smoke"}'
+  --event-type smoke.event --payload '{"source":"bakkie-smoke"}'
 bakkie events connection PROJECT_ID
 ```
 

@@ -34,7 +34,7 @@ type Product = {
   imageKey?: string;
 };
 
-const products = baas.entities.collection<Product>("products");
+const products = bakkie.entities.collection<Product>("products");
 ```
 
 The SDK automatically returns `id`, `created_at`, `updated_at`, and (when applicable) `owner_id` alongside the declared entity fields.
@@ -45,11 +45,11 @@ Keep Bakkie calls in a service/hook rather than rendering them inline:
 
 ```ts
 export async function createProduct(input: Product) {
-  return baas.entities.collection<Product>("products").create(input);
+  return bakkie.entities.collection<Product>("products").create(input);
 }
 ```
 
-After sign-in, call `baas.auth.setAccessToken(session.access_token)`. Set `persistSession: true` only when the product deliberately keeps a browser session across reloads.
+After sign-in, call `bakkie.auth.setAccessToken(session.access_token)`. Set `persistSession: true` only when the product deliberately keeps a browser session across reloads.
 
 ## Connected Own-Runtime Users
 
@@ -62,8 +62,8 @@ existing repository/service rather than introducing a second user database.
 const runtime = createBakkieRuntime({
   service: "api",
   users: {
-    list: async () => (await userRepository.list()).map(toBaasUser),
-    create: async (input) => toBaasUser(await userService.create(input)),
+    list: async () => (await userRepository.list()).map(toBakkieUser),
+    create: async (input) => toBakkieUser(await userService.create(input)),
     remove: async (userRef) => userService.remove(userRef),
   },
 });
@@ -98,7 +98,7 @@ const runtime = createBakkieRuntime({
   service: "api",
   serviceAccounts: {
     list: async () =>
-      (await credentialRepository.list()).map(toBaasServiceAccount),
+      (await credentialRepository.list()).map(toBakkieServiceAccount),
     async create({ name, clientId, clientSecret, scopes }) {
       const account = await credentialService.create({
         name,
@@ -106,7 +106,7 @@ const runtime = createBakkieRuntime({
         secret: clientSecret,
         scopes,
       });
-      return toBaasServiceAccount(account);
+      return toBakkieServiceAccount(account);
     },
     remove: async (accountRef) => credentialService.revoke(accountRef),
   },
@@ -241,7 +241,7 @@ const runtime = createBakkieRuntime({
       const current = await schemaService.describe();
       return {
         revision: current.revision,
-        schema: { entities: current.collections.map(toBaasSchemaCollection) },
+        schema: { entities: current.collections.map(toBakkieSchemaCollection) },
       };
     },
     async apply({ schema, expectedRevision }) {
@@ -251,7 +251,7 @@ const runtime = createBakkieRuntime({
       });
       return {
         revision: applied.revision,
-        schema: { entities: applied.collections.map(toBaasSchemaCollection) },
+        schema: { entities: applied.collections.map(toBakkieSchemaCollection) },
       };
     },
   },
@@ -290,14 +290,14 @@ const runtime = createBakkieRuntime({
   service: "api",
   functions: {
     list: async () =>
-      (await functionRegistry.listPublic()).map(toBaasFunction),
+      (await functionRegistry.listPublic()).map(toBakkieFunction),
     async invoke(functionRef, { payload }) {
       const startedAt = Date.now();
       const result = await functionRegistry.invokeAuthorized(functionRef, payload);
       return { result, duration_ms: Date.now() - startedAt };
     },
     async update(functionRef, changes) {
-      return toBaasFunction(
+      return toBakkieFunction(
         await functionRegistry.updateAdminSettings(functionRef, changes),
       );
     },
@@ -459,7 +459,7 @@ bakkie events status PROJECT_ID
 bakkie events channels PROJECT_ID
 bakkie events list PROJECT_ID --channel smoke --limit 25
 bakkie events publish PROJECT_ID --channel smoke \
-  --event-type smoke.event --payload '{"source":"baas-smoke"}'
+  --event-type smoke.event --payload '{"source":"bakkie-smoke"}'
 bakkie events connection PROJECT_ID
 ```
 
@@ -504,7 +504,7 @@ and returned entries are removed from durable command state after the active
 request completes, but the application must independently keep secrets out of
 its own logs.
 
-This historical-query adapter is separate from `baas.logs`, which pushes
+This historical-query adapter is separate from `bakkie.logs`, which pushes
 application telemetry to the central project log sink. Applications can use
 either or both paths. A heartbeat or generic health probe without an explicit
 `logsAdapter` is diagnostic-only and cannot enable connected log browsing.
@@ -533,7 +533,7 @@ The `users` adapter automatically verifies `runtime-users`. The
 `storage` adapter automatically verifies `blob-storage`. The `cache` adapter
 automatically verifies Application Cache. The `schema` adapter
 automatically verifies `schema-builder` with `adapter` verification. The
-`functions` adapter verifies `baas-functions`, the `cron` adapter verifies
+`functions` adapter verifies `bakkie-functions`, the `cron` adapter verifies
 schedule management, the `webhooks` adapter verifies webhook management, and
 the `eventStream` adapter verifies Event Stream management. The `logsAdapter`
 verifies read-only Application Logs browsing. Configure explicit probes only

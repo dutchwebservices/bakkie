@@ -1,6 +1,6 @@
 ---
 name: bakkie-typescript-integration
-description: Integrate an existing TypeScript, React, Next.js, Node.js, or BFF application with Bakkie (formerly BaaS) using the bakkie package. Use when adding typed entity CRUD, runtime authentication/users, connected own-runtime user, service-account, application-cache, schema, object-storage, function, cron, webhook, event-stream, or application-log adapters, OpenAPI-derived types, or server telemetry to a Bakkie project.
+description: Integrate an existing TypeScript, React, Next.js, Node.js, or BFF application with Bakkie using the bakkie package. Use when adding typed entity CRUD, runtime authentication/users, connected own-runtime user, service-account, application-cache, schema, object-storage, function, cron, webhook, event-stream, or application-log adapters, OpenAPI-derived types, or server telemetry to a Bakkie project.
 ---
 
 # Bakkie TypeScript Integration
@@ -18,9 +18,9 @@ bakkie frontend diff .
 bakkie frontend apply .
 ```
 
-Read `.baas/INTEGRATE.md` and connect the existing screens to the generated SDK adapter. Preserve the current design, inspect existing authentication, replace mock success paths, and keep document access on the portal APIs. Apply is only scaffolding; it is not a completed integration.
+Read `.bakkie/INTEGRATE.md` and connect the existing screens to the generated SDK adapter. Preserve the current design, inspect existing authentication, replace mock success paths, and keep document access on the portal APIs. Apply is only scaffolding; it is not a completed integration.
 
-Use three persistent staging accounts in a private credentials JSON outside the repository. Allow the local preview origin in runtime CORS, install Chromium, and run `bakkie frontend verify . --credentials-file /absolute/private/accounts.json`. The CLI builds and starts the real frontend, signs in through its screens, uploads and downloads files, checks both customer-isolation directions and anonymous denial, and verifies sign-out. Inspect `.baas/verification.json`; never substitute mocked success or skipped checks.
+Use three persistent staging accounts in a private credentials JSON outside the repository. Allow the local preview origin in runtime CORS, install Chromium, and run `bakkie frontend verify . --credentials-file /absolute/private/accounts.json`. The CLI builds and starts the real frontend, signs in through its screens, uploads and downloads files, checks both customer-isolation directions and anonymous denial, and verifies sign-out. Inspect `.bakkie/verification.json`; never substitute mocked success or skipped checks.
 
 After reviewing application edits and passing results, deploy with `bakkie frontend ship . --repo owner/repository`. This requires fresh evidence for unchanged source and uses a new branch. Deployment submission is not completion: inspect hosting status and rerun verification with `--app-url LIVE_FRONTEND_URL` after hosting succeeds. Keep the lower-level flow below for other application types.
 
@@ -34,20 +34,20 @@ After reviewing application edits and passing results, deploy with `bakkie front
    npm install bakkie
    ```
 
-4. Add one small client module, such as `src/lib/baas.ts`. Use `createBakkieClient` and one public runtime URL env variable:
+4. Add one small client module, such as `src/lib/bakkie.ts`. Use `createBakkieClient` and one public runtime URL env variable:
 
    ```ts
    import { createBakkieClient } from "bakkie";
 
-   export const baas = createBakkieClient({
-     url: import.meta.env.VITE_BAAS_URL,
+   export const bakkie = createBakkieClient({
+     url: import.meta.env.VITE_BAKKIE_URL,
      persistSession: true,
    });
    ```
 
-   For Next.js browser code use `NEXT_PUBLIC_BAAS_URL`. For a server/BFF use `BAAS_APP_URL`.
+   For Next.js browser code use `NEXT_PUBLIC_BAKKIE_URL`. For a server/BFF use `BAKKIE_APP_URL`.
 
-5. Define TypeScript entity types from the project's OpenAPI schema, then use `baas.entities.collection<T>(name)`. Keep data access in the existing app service layer rather than scattering raw fetch calls through UI components.
+5. Define TypeScript entity types from the project's OpenAPI schema, then use `bakkie.entities.collection<T>(name)`. Keep data access in the existing app service layer rather than scattering raw fetch calls through UI components.
 6. Implement the requested user flow end to end: sign-in/session handling, entity read/write, storage upload when needed, and a visible success/error state. Use runtime errors directly; do not invent local permission checks.
 7. Add a real test for the flow. Use unit tests for client/service behavior and Playwright for sign-in plus the relevant create/read/update/delete or upload workflow.
 8. Run the repository's formatter, type check, test suite, and production build. Fix failures before reporting completion.
@@ -57,7 +57,7 @@ When the application has its own server, user store, service-account store, or o
 ## Security Boundary
 
 - Browser code may use only the generated runtime URL and an end-user access token.
-- Never place `BAAS_RUNTIME_TOKEN`, machine-client secrets, database credentials, or other server secrets in browser environment variables.
+- Never place `BAKKIE_RUNTIME_TOKEN`, machine-client secrets, database credentials, or other server secrets in browser environment variables.
 - `createBakkieRuntime` is server-only connection plumbing. Its optional user, service-account, schema, storage, cache, function, cron, webhook, event-stream, and log-history adapters execute bounded control-plane commands through the application's own services; the connection credential itself never authorizes public application API access.
 - Keep `auth.users`, webhook administration, event history, and scheduled-run controls in authenticated staff/admin surfaces. The runtime independently enforces these permissions.
 - Do not bypass owner-scoped data rules with client-side filtering.
@@ -79,7 +79,7 @@ const runtime = createBakkieRuntime({
   service: "api",
   users: {
     async list() {
-      return userRepository.list().then((users) => users.map(toBaasUser));
+      return userRepository.list().then((users) => users.map(toBakkieUser));
     },
     async listRoles() {
       return roleRepository.listAssignable().then((roles) =>
@@ -92,7 +92,7 @@ const runtime = createBakkieRuntime({
     },
     async create({ username, password, email, name, roles }) {
       const user = await userService.create({ username, password, email, name, roles });
-      return toBaasUser(user);
+      return toBakkieUser(user);
     },
     async remove(userRef) {
       await userService.remove(userRef);
@@ -106,7 +106,7 @@ const runtime = createBakkieRuntime({
       // The existing credential service must hash clientSecret and persist
       // only the hash. Make this idempotent by clientId because commands can
       // be retried. Never include a secret or hash in this result.
-      return toBaasServiceAccount(
+      return toBakkieServiceAccount(
         await serviceAccountService.create({
           name,
           clientId,
@@ -156,7 +156,7 @@ const runtime = createBakkieRuntime({
       const current = await schemaService.describe();
       return {
         revision: current.revision,
-        schema: { entities: current.collections.map(toBaasSchemaCollection) },
+        schema: { entities: current.collections.map(toBakkieSchemaCollection) },
       };
     },
     async apply({ schema, expectedRevision }) {
@@ -168,14 +168,14 @@ const runtime = createBakkieRuntime({
       });
       return {
         revision: applied.revision,
-        schema: { entities: applied.collections.map(toBaasSchemaCollection) },
+        schema: { entities: applied.collections.map(toBakkieSchemaCollection) },
       };
     },
   },
   functions: {
     async list() {
       return functionRegistry.listPublic().then((functions) =>
-        functions.map(toBaasFunction),
+        functions.map(toBakkieFunction),
       );
     },
     async invoke(functionRef, { payload }) {
@@ -184,7 +184,7 @@ const runtime = createBakkieRuntime({
       return { result, duration_ms: Date.now() - startedAt };
     },
     async update(functionRef, changes) {
-      return toBaasFunction(
+      return toBakkieFunction(
         await functionRegistry.updateAdminSettings(functionRef, changes),
       );
     },
@@ -245,7 +245,7 @@ const runtime = createBakkieRuntime({
 await runtime.start();
 
 const client = createBakkieClient({
-  url: process.env.BAAS_APP_URL,
+  url: process.env.BAKKIE_APP_URL,
   accessToken: () => currentRequestAccessToken(),
 });
 ```
@@ -295,7 +295,7 @@ The adapter is the security boundary for an own runtime:
 - Preserve the SDK's level, source, service, environment, text, logger, request-id, trace-id, time-range, cursor, and limit validation. Bakkie scrubs query text and returned entries from durable command history, but application-side redaction and retention remain mandatory.
 - Verify Application Logs with `bakkie runtime-logs status PROJECT_ID`, `sources`, and a bounded `list` query against a synthetic request id. Generate that entry through the application's normal logging path and clean it through normal retention; the bridge intentionally has no arbitrary delete operation.
 
-SDK 0.6.8 reports a versioned integration manifest on every heartbeat. `users` verifies `runtime-users`; when its adapter implements `listRoles`, the heartbeat also carries the safe, assignable role catalog used by the Bakkie selector. `serviceAccounts` verifies `service-accounts` and unlocks dashboard and CLI credential management. `storage` verifies `blob-storage`. `cache` verifies Application Cache and is the only integration that unlocks dashboard and CLI cache writes. A `schema` adapter verifies `schema-builder` and is the only integration that unlocks the dashboard schema editor. Its `read()` must return a stable revision and canonical declarative model. Its `apply()` must require that revision, authorize the change, validate it, run any migration atomically through the application's own migration layer, and return the new canonical snapshot. `functions` verifies `baas-functions`; `cron` verifies Cron when all six scheduler operations are present; `webhooks` verifies webhook management only when all seven subscription operations are present; `eventStream` verifies Event Stream management only when all four operations are present; `logsAdapter` verifies Application Logs only when both source discovery and bounded query operations are present. Bakkie never receives database credentials, scheduler credentials, executable source, stored webhook secrets, event-stream credentials, or log-store credentials.
+SDK 0.6.8 reports a versioned integration manifest on every heartbeat. `users` verifies `runtime-users`; when its adapter implements `listRoles`, the heartbeat also carries the safe, assignable role catalog used by the Bakkie selector. `serviceAccounts` verifies `service-accounts` and unlocks dashboard and CLI credential management. `storage` verifies `blob-storage`. `cache` verifies Application Cache and is the only integration that unlocks dashboard and CLI cache writes. A `schema` adapter verifies `schema-builder` and is the only integration that unlocks the dashboard schema editor. Its `read()` must return a stable revision and canonical declarative model. Its `apply()` must require that revision, authorize the change, validate it, run any migration atomically through the application's own migration layer, and return the new canonical snapshot. `functions` verifies `bakkie-functions`; `cron` verifies Cron when all six scheduler operations are present; `webhooks` verifies webhook management only when all seven subscription operations are present; `eventStream` verifies Event Stream management only when all four operations are present; `logsAdapter` verifies Application Logs only when both source discovery and bounded query operations are present. Bakkie never receives database credentials, scheduler credentials, executable source, stored webhook secrets, event-stream credentials, or log-store credentials.
 
 Do not add a schema adapter merely because an application has a database. If the application cannot safely translate a declarative model into a migration with revision conflict protection, leave Schema Builder as not integrated. Schema, service-account, cache, function, Cron, Webhooks, Event Stream, and Application Logs probes may report diagnostics, but deliberately never unlock management. Add bounded, side-effect-free probes only for `redis`, `event-stream`, and `object-file-api`. A probe returns `true` only after checking the real service boundary in the current process. Never hardcode success, perform mutations from a probe, or include raw errors, URLs, or credentials in its result. Functions, Cron, Webhooks, Event Stream, and Application Logs require their explicit adapters; a readiness probe alone must remain degraded.
 

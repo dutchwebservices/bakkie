@@ -34,7 +34,7 @@ const runtime = createBakkieRuntime({ service: "api" });
 await runtime.start();
 
 const client = createBakkieClient({
-  url: process.env.BAAS_APP_URL,
+  url: process.env.BAKKIE_APP_URL,
   accessToken: () => currentRequestAccessToken(),
 });
 ```

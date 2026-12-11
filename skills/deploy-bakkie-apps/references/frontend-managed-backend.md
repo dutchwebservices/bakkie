@@ -11,9 +11,9 @@ bakkie frontend diff .
 bakkie frontend apply .
 ```
 
-Read `.baas/INTEGRATE.md` and connect the existing screens to the generated SDK adapter. Preserve the current design, inspect existing authentication, replace mock success paths, and keep document access on the portal APIs. Apply is only scaffolding; it is not a completed integration.
+Read `.bakkie/INTEGRATE.md` and connect the existing screens to the generated SDK adapter. Preserve the current design, inspect existing authentication, replace mock success paths, and keep document access on the portal APIs. Apply is only scaffolding; it is not a completed integration.
 
-Use three persistent staging accounts in a private credentials JSON outside the repository. Allow the local preview origin in runtime CORS, install Chromium, and run `bakkie frontend verify . --credentials-file /absolute/private/accounts.json`. The CLI builds and starts the real frontend, signs in through its screens, uploads and downloads files, checks both customer-isolation directions and anonymous denial, and verifies sign-out. Inspect `.baas/verification.json`; never substitute mocked success or skipped checks.
+Use three persistent staging accounts in a private credentials JSON outside the repository. Allow the local preview origin in runtime CORS, install Chromium, and run `bakkie frontend verify . --credentials-file /absolute/private/accounts.json`. The CLI builds and starts the real frontend, signs in through its screens, uploads and downloads files, checks both customer-isolation directions and anonymous denial, and verifies sign-out. Inspect `.bakkie/verification.json`; never substitute mocked success or skipped checks.
 
 After reviewing application edits and passing results, deploy with `bakkie frontend ship . --repo owner/repository`. This requires fresh evidence for unchanged source and uses a new branch. Deployment submission is not completion: inspect hosting status and rerun verification with `--app-url LIVE_FRONTEND_URL` after hosting succeeds. Keep the lower-level flow below for other application types.
 
@@ -56,13 +56,13 @@ Example client module:
 ```ts
 import { createBakkieClient } from "bakkie";
 
-export const baas = createBakkieClient({
-  url: import.meta.env.VITE_BAAS_URL,
+export const bakkie = createBakkieClient({
+  url: import.meta.env.VITE_BAKKIE_URL,
   persistSession: true,
 });
 ```
 
-Use `NEXT_PUBLIC_BAAS_URL` for Next.js browser code or `VITE_BAAS_URL` for Vite. Keep tokens and service credentials out of browser environment variables.
+Use `NEXT_PUBLIC_BAKKIE_URL` for Next.js browser code or `VITE_BAKKIE_URL` for Vite. Keep tokens and service credentials out of browser environment variables.
 
 Define entity types from the generated OpenAPI schema and centralize data access in the application's existing service layer.
 

@@ -1,6 +1,6 @@
 ---
 name: deploy-bakkie-apps
-description: Create, connect, and deploy applications with Bakkie (formerly BaaS) and the bakkie CLI. Use when Codex is asked to create a Bakkie project, deploy a local TypeScript application, connect a frontend to generated Bakkie capabilities, configure deployment environment variables, or verify a deployment.
+description: Create, connect, and deploy applications with Bakkie and the bakkie CLI. Use when Codex is asked to create a Bakkie project, deploy a local TypeScript application, connect a frontend to generated Bakkie capabilities, configure deployment environment variables, or verify a deployment.
 ---
 
 # Deploy Bakkie Apps

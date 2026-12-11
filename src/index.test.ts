@@ -2,12 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  BaaSClient,
-  BaaSError,
   BakkieClient,
   BakkieError,
-  createBaasClient,
-  createBaasRuntime,
   createBakkieClient,
   createBakkieRuntime,
   SDK_NAME,
@@ -30,9 +26,9 @@ function response(body: unknown, init: ResponseInit = {}): Response {
 
 test("batches metrics and uses the project credential", async () => {
   const calls: Array<{ url: string; init?: RequestInit }> = [];
-  const baas = createBaasRuntime({
+  const bakkie = createBakkieRuntime({
     endpoint: "https://api.example.test/",
-    token: "baas_rt_example.abcdefghijklmnopqrstuvwxyz",
+    token: "bakkie_rt_example.abcdefghijklmnopqrstuvwxyz",
     flushIntervalMs: 60_000,
     fetch: async (url, init) => {
       calls.push({ url: String(url), init });
@@ -40,13 +36,13 @@ test("batches metrics and uses the project credential", async () => {
     },
   });
 
-  baas.metrics.increment("orders.created");
-  baas.metrics.timing("checkout.duration_ms", 18);
-  await baas.flush();
+  bakkie.metrics.increment("orders.created");
+  bakkie.metrics.timing("checkout.duration_ms", 18);
+  await bakkie.flush();
 
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, "https://api.example.test/runtime/v1/metrics");
-  assert.equal(new Headers(calls[0].init?.headers).get("authorization"), "Bearer baas_rt_example.abcdefghijklmnopqrstuvwxyz");
+  assert.equal(new Headers(calls[0].init?.headers).get("authorization"), "Bearer bakkie_rt_example.abcdefghijklmnopqrstuvwxyz");
   const payload = JSON.parse(String(calls[0].init?.body));
   assert.equal(payload.records.length, 2);
   assert.equal(payload.records[1].unit, "ms");
@@ -54,9 +50,9 @@ test("batches metrics and uses the project credential", async () => {
 
 test("caches settings with ETag and accepts 304 responses", async () => {
   let calls = 0;
-  const baas = createBaasRuntime({
+  const bakkie = createBakkieRuntime({
     endpoint: "https://api.example.test",
-    token: "baas_rt_example.abcdefghijklmnopqrstuvwxyz",
+    token: "bakkie_rt_example.abcdefghijklmnopqrstuvwxyz",
     fetch: async (_url, init) => {
       calls += 1;
       if (calls === 1) {
@@ -71,27 +67,27 @@ test("caches settings with ETag and accepts 304 responses", async () => {
     },
   });
 
-  const initial = await baas.settings.get();
-  const cached = await baas.settings.get();
+  const initial = await bakkie.settings.get();
+  const cached = await bakkie.settings.get();
   assert.equal(initial?.values.checkout, true);
   assert.equal(cached?.revision, 2);
   assert.equal(calls, 2);
 });
 
 test("is fail-open when credentials are absent", async () => {
-  const baas = createBaasRuntime();
-  assert.equal(baas.enabled, false);
-  baas.logs.info("This must not throw");
-  baas.metrics.increment("ignored.metric");
-  await baas.flush();
-  assert.equal(await baas.settings.get(), undefined);
+  const bakkie = createBakkieRuntime();
+  assert.equal(bakkie.enabled, false);
+  bakkie.logs.info("This must not throw");
+  bakkie.metrics.increment("ignored.metric");
+  await bakkie.flush();
+  assert.equal(await bakkie.settings.get(), undefined);
 });
 
 test("preserves structured log context", async () => {
   const calls: Array<{ init?: RequestInit }> = [];
-  const baas = createBaasRuntime({
+  const bakkie = createBakkieRuntime({
     endpoint: "https://api.example.test",
-    token: "baas_rt_example.abcdefghijklmnopqrstuvwxyz",
+    token: "bakkie_rt_example.abcdefghijklmnopqrstuvwxyz",
     flushIntervalMs: 60_000,
     fetch: async (_url, init) => {
       calls.push({ init });
@@ -99,8 +95,8 @@ test("preserves structured log context", async () => {
     },
   });
 
-  baas.logs.info("Checkout completed", { orderId: "ord_123", logger: "checkout" });
-  await baas.flush();
+  bakkie.logs.info("Checkout completed", { orderId: "ord_123", logger: "checkout" });
+  await bakkie.flush();
 
   const payload = JSON.parse(String(calls[0].init?.body));
   assert.equal(payload.records[0].logger, "checkout");
@@ -109,9 +105,9 @@ test("preserves structured log context", async () => {
 
 test("records HTTP timing without requiring an Express dependency", async () => {
   const calls: Array<{ init?: RequestInit }> = [];
-  const baas = createBaasRuntime({
+  const bakkie = createBakkieRuntime({
     endpoint: "https://api.example.test",
-    token: "baas_rt_example.abcdefghijklmnopqrstuvwxyz",
+    token: "bakkie_rt_example.abcdefghijklmnopqrstuvwxyz",
     flushIntervalMs: 60_000,
     fetch: async (_url, init) => {
       calls.push({ init });
@@ -120,14 +116,14 @@ test("records HTTP timing without requiring an Express dependency", async () => 
   });
   let finish: (() => void) | undefined;
   let nextCalled = false;
-  baas.metrics.http()(
+  bakkie.metrics.http()(
     { method: "POST", originalUrl: "/orders", headers: {} },
     { statusCode: 201, once: (_event, callback) => { finish = callback; } },
     () => { nextCalled = true; },
   );
   assert.equal(nextCalled, true);
   finish?.();
-  await baas.flush();
+  await bakkie.flush();
   const payload = JSON.parse(String(calls[0].init?.body));
   assert.equal(payload.records[0].name, "http.server.duration");
   assert.equal(payload.records[0].attributes.status_code, 201);
@@ -147,9 +143,9 @@ test("manages an existing application user store only when a users adapter is co
   const removedRefs: string[] = [];
   const calls: Array<{ url: string; body: unknown }> = [];
   let claimed = false;
-  const baas = createBaasRuntime({
+  const bakkie = createBakkieRuntime({
     endpoint: "https://api.example.test",
-    token: "baas_rt_example.abcdefghijklmnopqrstuvwxyz",
+    token: "bakkie_rt_example.abcdefghijklmnopqrstuvwxyz",
     commandPollIntervalMs: 5,
     users: {
       list: async () => users,
@@ -198,9 +194,9 @@ test("manages an existing application user store only when a users adapter is co
     },
   });
 
-  await baas.start();
+  await bakkie.start();
   await new Promise((resolve) => setTimeout(resolve, 30));
-  await baas.shutdown();
+  await bakkie.shutdown();
 
   assert.deepEqual(createdInputs, [
     {
@@ -233,7 +229,7 @@ test("manages an existing application user store only when a users adapter is co
 
 test("rejects a users adapter when heartbeat is disabled", () => {
   assert.throws(
-    () => createBaasRuntime({
+    () => createBakkieRuntime({
       heartbeat: false,
       users: {
         list: async () => [],
@@ -260,9 +256,9 @@ test("manages service accounts without returning one-time secrets", async () => 
   const removedRefs: string[] = [];
   const calls: Array<{ url: string; body: unknown }> = [];
   let claimed = false;
-  const baas = createBaasRuntime({
+  const bakkie = createBakkieRuntime({
     endpoint: "https://api.example.test",
-    token: "baas_rt_example.abcdefghijklmnopqrstuvwxyz",
+    token: "bakkie_rt_example.abcdefghijklmnopqrstuvwxyz",
     commandPollIntervalMs: 5,
     serviceAccounts: {
       list: async () => accounts,
@@ -318,9 +314,9 @@ test("manages service accounts without returning one-time secrets", async () => 
     },
   });
 
-  await baas.start();
+  await bakkie.start();
   await new Promise((resolve) => setTimeout(resolve, 30));
-  await baas.shutdown();
+  await bakkie.shutdown();
 
   assert.deepEqual(createdInputs, [
     {
@@ -361,7 +357,7 @@ test("manages service accounts without returning one-time secrets", async () => 
 
 test("rejects a service account adapter when heartbeat is disabled", () => {
   assert.throws(
-    () => createBaasRuntime({
+    () => createBakkieRuntime({
       heartbeat: false,
       serviceAccounts: {
         list: async () => [],
@@ -382,9 +378,9 @@ test("rejects a service account adapter when heartbeat is disabled", () => {
 test("redacts a one-time service account secret from adapter errors", async () => {
   const calls: Array<{ url: string; body: unknown }> = [];
   let claimed = false;
-  const baas = createBaasRuntime({
+  const bakkie = createBakkieRuntime({
     endpoint: "https://api.example.test",
-    token: "baas_rt_example.abcdefghijklmnopqrstuvwxyz",
+    token: "bakkie_rt_example.abcdefghijklmnopqrstuvwxyz",
     commandPollIntervalMs: 5,
     serviceAccounts: {
       list: async () => [],
@@ -418,9 +414,9 @@ test("redacts a one-time service account secret from adapter errors", async () =
     },
   });
 
-  await baas.start();
+  await bakkie.start();
   await new Promise((resolve) => setTimeout(resolve, 30));
-  await baas.shutdown();
+  await bakkie.shutdown();
 
   const result = calls.find((call) => call.url.endsWith("/command-error/result"));
   assert.deepEqual(result?.body, {
@@ -438,9 +434,9 @@ test("advertises and executes connected object storage management", async () => 
   });
   const calls: Array<{ url: string; body: unknown }> = [];
   let claimed = false;
-  const baas = createBaasRuntime({
+  const bakkie = createBakkieRuntime({
     endpoint: "https://api.example.test",
-    token: "baas_rt_example.abcdefghijklmnopqrstuvwxyz",
+    token: "bakkie_rt_example.abcdefghijklmnopqrstuvwxyz",
     commandPollIntervalMs: 5,
     storage: {
       list: async ({ prefix, offset, limit }) => {
@@ -495,9 +491,9 @@ test("advertises and executes connected object storage management", async () => 
     },
   });
 
-  await baas.start();
+  await bakkie.start();
   await new Promise((resolve) => setTimeout(resolve, 30));
-  await baas.shutdown();
+  await bakkie.shutdown();
 
   const heartbeat = calls.find((call) => call.url === "/runtime/v1/heartbeat");
   assert.deepEqual((heartbeat?.body as { capabilities?: string[] }).capabilities, ["object-storage"]);
@@ -527,7 +523,7 @@ test("advertises and executes connected object storage management", async () => 
 
 test("rejects a storage adapter when heartbeat is disabled", () => {
   assert.throws(
-    () => createBaasRuntime({
+    () => createBakkieRuntime({
       heartbeat: false,
       storage: {
         list: async () => [],
@@ -556,9 +552,9 @@ test("advertises and executes bounded application cache management", async () =>
   ]);
   const calls: Array<{ url: string; body: unknown }> = [];
   let claimed = false;
-  const baas = createBaasRuntime({
+  const bakkie = createBakkieRuntime({
     endpoint: "https://api.example.test",
-    token: "baas_rt_example.abcdefghijklmnopqrstuvwxyz",
+    token: "bakkie_rt_example.abcdefghijklmnopqrstuvwxyz",
     commandPollIntervalMs: 5,
     cache: {
       list: async ({ prefix }) => ({
@@ -614,9 +610,9 @@ test("advertises and executes bounded application cache management", async () =>
     },
   });
 
-  await baas.start();
+  await bakkie.start();
   await new Promise((resolve) => setTimeout(resolve, 35));
-  await baas.shutdown();
+  await bakkie.shutdown();
 
   const heartbeat = calls.find((call) => call.url === "/runtime/v1/heartbeat");
   const manifest = (heartbeat?.body as {
@@ -662,7 +658,7 @@ test("advertises and executes bounded application cache management", async () =>
 
 test("rejects a cache adapter when heartbeat is disabled", () => {
   assert.throws(
-    () => createBaasRuntime({
+    () => createBakkieRuntime({
       heartbeat: false,
       cache: {
         list: async () => [],
@@ -720,9 +716,9 @@ test("manages an external application's revision-checked schema through the adap
   const applied: Array<{ expectedRevision: string; entityNames: string[] }> = [];
   const calls: Array<{ url: string; body: unknown }> = [];
   let claimed = false;
-  const baas = createBaasRuntime({
+  const bakkie = createBakkieRuntime({
     endpoint: "https://api.example.test",
-    token: "baas_rt_example.abcdefghijklmnopqrstuvwxyz",
+    token: "bakkie_rt_example.abcdefghijklmnopqrstuvwxyz",
     commandPollIntervalMs: 5,
     schema: {
       read: async () => snapshot,
@@ -768,9 +764,9 @@ test("manages an external application's revision-checked schema through the adap
     },
   });
 
-  await baas.start();
+  await bakkie.start();
   await new Promise((resolve) => setTimeout(resolve, 30));
-  await baas.shutdown();
+  await bakkie.shutdown();
 
   const heartbeat = calls.find((call) => call.url === "/runtime/v1/heartbeat");
   const heartbeatBody = heartbeat?.body as {
@@ -815,9 +811,9 @@ test("lists, invokes, and configures application-owned functions through the ada
   const invocations: Array<{ functionRef: string; payload: unknown }> = [];
   const updates: Array<{ functionRef: string; input: unknown }> = [];
   let claimed = false;
-  const baas = createBaasRuntime({
+  const bakkie = createBakkieRuntime({
     endpoint: "https://api.example.test",
-    token: "baas_rt_example.abcdefghijklmnopqrstuvwxyz",
+    token: "bakkie_rt_example.abcdefghijklmnopqrstuvwxyz",
     commandPollIntervalMs: 5,
     functions: {
       list: async () => [
@@ -885,18 +881,18 @@ test("lists, invokes, and configures application-owned functions through the ada
     },
   });
 
-  await baas.start();
+  await bakkie.start();
   await new Promise((resolve) => setTimeout(resolve, 30));
-  await baas.shutdown();
+  await bakkie.shutdown();
 
   const heartbeat = calls.find((call) => call.url === "/runtime/v1/heartbeat");
   const manifest = (heartbeat?.body as {
     integration_manifest?: Array<Record<string, unknown>>;
   }).integration_manifest;
   assert.deepEqual(
-    manifest?.find((entry) => entry.key === "baas-functions"),
+    manifest?.find((entry) => entry.key === "bakkie-functions"),
     {
-      key: "baas-functions",
+      key: "bakkie-functions",
       status: "enabled",
       verification: "adapter",
       operations: ["list", "invoke", "update"],
@@ -955,9 +951,9 @@ test("manages application-owned cron schedules through the bounded adapter", asy
   const removed: string[] = [];
   const runs: string[] = [];
   let claimed = false;
-  const baas = createBaasRuntime({
+  const bakkie = createBakkieRuntime({
     endpoint: "https://api.example.test",
-    token: "baas_rt_example.abcdefghijklmnopqrstuvwxyz",
+    token: "bakkie_rt_example.abcdefghijklmnopqrstuvwxyz",
     commandPollIntervalMs: 5,
     cron: {
       listTargets: async () => [
@@ -1075,9 +1071,9 @@ test("manages application-owned cron schedules through the bounded adapter", asy
     },
   });
 
-  await baas.start();
+  await bakkie.start();
   await new Promise((resolve) => setTimeout(resolve, 35));
-  await baas.shutdown();
+  await bakkie.shutdown();
 
   const heartbeat = calls.find((call) => call.url === "/runtime/v1/heartbeat");
   const manifest = (heartbeat?.body as {
@@ -1163,9 +1159,9 @@ test("manages application-owned webhook subscriptions through the bounded adapte
     last_status_code: 202,
     last_delivery_at: "2026-07-17T08:00:00.000Z",
   };
-  const baas = createBaasRuntime({
+  const bakkie = createBakkieRuntime({
     endpoint: "https://api.example.test",
-    token: "baas_rt_example.abcdefghijklmnopqrstuvwxyz",
+    token: "bakkie_rt_example.abcdefghijklmnopqrstuvwxyz",
     commandPollIntervalMs: 5,
     webhooks: {
       listEventTypes: async () => [
@@ -1281,9 +1277,9 @@ test("manages application-owned webhook subscriptions through the bounded adapte
     },
   });
 
-  await baas.start();
+  await bakkie.start();
   await new Promise((resolve) => setTimeout(resolve, 45));
-  await baas.shutdown();
+  await bakkie.shutdown();
 
   const heartbeat = calls.find((call) => call.url === "/runtime/v1/heartbeat");
   const manifest = (heartbeat?.body as {
@@ -1370,9 +1366,9 @@ test("manages application-owned event streams through the bounded adapter", asyn
     subject: "order-101",
     created_at: "2026-07-17T10:00:00.000Z",
   };
-  const baas = createBaasRuntime({
+  const bakkie = createBakkieRuntime({
     endpoint: "https://api.example.test",
-    token: "baas_rt_example.abcdefghijklmnopqrstuvwxyz",
+    token: "bakkie_rt_example.abcdefghijklmnopqrstuvwxyz",
     commandPollIntervalMs: 5,
     eventStream: {
       listChannels: async () => [
@@ -1452,9 +1448,9 @@ test("manages application-owned event streams through the bounded adapter", asyn
     },
   });
 
-  await baas.start();
+  await bakkie.start();
   await new Promise((resolve) => setTimeout(resolve, 75));
-  await baas.shutdown();
+  await bakkie.shutdown();
 
   const heartbeat = calls.find((call) => call.url === "/runtime/v1/heartbeat");
   const manifest = (heartbeat?.body as {
@@ -1535,9 +1531,9 @@ test("queries application-owned logs through the bounded read-only adapter", asy
     trace_id: "trace-101",
     attributes: { order_id: "order-101", retryable: true },
   };
-  const baas = createBaasRuntime({
+  const bakkie = createBakkieRuntime({
     endpoint: "https://api.example.test",
-    token: "baas_rt_example.abcdefghijklmnopqrstuvwxyz",
+    token: "bakkie_rt_example.abcdefghijklmnopqrstuvwxyz",
     commandPollIntervalMs: 5,
     logsAdapter: {
       listSources: async () => [
@@ -1601,9 +1597,9 @@ test("queries application-owned logs through the bounded read-only adapter", asy
     },
   });
 
-  await baas.start();
+  await bakkie.start();
   await new Promise((resolve) => setTimeout(resolve, 75));
-  await baas.shutdown();
+  await bakkie.shutdown();
 
   const heartbeat = calls.find((call) => call.url === "/runtime/v1/heartbeat");
   const manifest = (heartbeat?.body as {
@@ -1651,9 +1647,9 @@ test("queries application-owned logs through the bounded read-only adapter", asy
 test("advertises a verified integration manifest without exposing probe errors", async () => {
   const calls: Array<{ url: string; body: unknown }> = [];
   const reportedErrors: unknown[] = [];
-  const baas = createBaasRuntime({
+  const bakkie = createBakkieRuntime({
     endpoint: "https://api.example.test",
-    token: "baas_rt_example.abcdefghijklmnopqrstuvwxyz",
+    token: "bakkie_rt_example.abcdefghijklmnopqrstuvwxyz",
     users: {
       list: async () => [],
       create: async () => ({ id: "user-1", username: "user-1", roles: [] }),
@@ -1669,7 +1665,7 @@ test("advertises a verified integration manifest without exposing probe errors",
       redis: async () => true,
       "schema-builder": async () => true,
       "service-accounts": async () => false,
-      "baas-functions": async () => {
+      "bakkie-functions": async () => {
         throw new Error("private infrastructure detail");
       },
       cron: async () => true,
@@ -1687,8 +1683,8 @@ test("advertises a verified integration manifest without exposing probe errors",
     },
   });
 
-  await baas.start();
-  await baas.shutdown();
+  await bakkie.start();
+  await bakkie.shutdown();
 
   const heartbeat = calls.find((call) => call.url === "/runtime/v1/heartbeat");
   const body = heartbeat?.body as {
@@ -1704,7 +1700,7 @@ test("advertises a verified integration manifest without exposing probe errors",
     { key: "redis", status: "degraded", verification: "probe" },
     { key: "schema-builder", status: "degraded", verification: "probe" },
     { key: "service-accounts", status: "degraded", verification: "probe" },
-    { key: "baas-functions", status: "degraded", verification: "probe" },
+    { key: "bakkie-functions", status: "degraded", verification: "probe" },
     { key: "cron", status: "degraded", verification: "probe" },
     { key: "webhooks", status: "degraded", verification: "probe" },
     { key: "event-stream", status: "degraded", verification: "probe" },
@@ -1717,7 +1713,7 @@ test("advertises a verified integration manifest without exposing probe errors",
 
 test("rejects integration probes when heartbeat is disabled", () => {
   assert.throws(
-    () => createBaasRuntime({
+    () => createBakkieRuntime({
       heartbeat: false,
       integrations: { redis: async () => true },
     }),
@@ -1727,7 +1723,7 @@ test("rejects integration probes when heartbeat is disabled", () => {
 
 test("uses an end-user token for typed entity CRUD without exposing the runtime credential", async () => {
   const calls: Array<{ url: string; init?: RequestInit }> = [];
-  const client = createBaasClient({
+  const client = createBakkieClient({
     url: "https://shop.example.test",
     accessToken: "user-access-token",
     fetch: async (url, init) => {
@@ -1757,7 +1753,7 @@ test("stores a login session only when explicitly requested and uses it for runt
     removeItem: (key: string) => { values.delete(key); },
   };
   const calls: Array<{ url: string; init?: RequestInit }> = [];
-  const client = createBaasClient({
+  const client = createBakkieClient({
     url: "https://shop.example.test",
     persistSession: true,
     storage,
@@ -1793,7 +1789,7 @@ test("provides storage, function invocation, and a reconnectable realtime stream
       controller.close();
     },
   });
-  const client = createBaasClient({
+  const client = createBakkieClient({
     url: "https://shop.example.test",
     accessToken: "admin-token",
     fetch: async (url, init) => {
@@ -1820,14 +1816,14 @@ test("provides storage, function invocation, and a reconnectable realtime stream
 });
 
 test("surfaces runtime errors as typed client errors", async () => {
-  const client = createBaasClient({
+  const client = createBakkieClient({
     url: "https://shop.example.test",
     fetch: async () => response({ detail: "Invalid token" }, { status: 401, headers: { "x-request-id": "req-1" } }),
   });
 
   await assert.rejects(
     () => client.auth.me(),
-    (error: unknown) => error instanceof BaaSError && error.status === 401 && error.requestId === "req-1",
+    (error: unknown) => error instanceof BakkieError && error.status === 401 && error.requestId === "req-1",
   );
 });
 
@@ -1838,47 +1834,39 @@ test("the default fetch keeps its browser receiver", async () => {
     return response({ status: "ok" });
   } as typeof fetch;
   try {
-    const client = createBaasClient({ url: "https://runtime.example.test" });
+    const client = createBakkieClient({ url: "https://runtime.example.test" });
     assert.deepEqual(await client.health.check(), { status: "ok" });
   } finally {
     globalThis.fetch = original;
   }
 });
 
-test("the Bakkie names are the same SDK as the BaaS names", () => {
+test("reports itself as the bakkie package", () => {
   assert.equal(SDK_NAME, "bakkie");
   assert.match(VERSION, /^\d+\.\d+\.\d+$/);
-  assert.equal(BakkieClient, BaaSClient);
-  assert.equal(BakkieError, BaaSError);
-  assert.ok(createBakkieClient({ url: "https://runtime.example.test" }) instanceof BaaSClient);
+  assert.ok(createBakkieClient({ url: "https://runtime.example.test" }) instanceof BakkieClient);
 });
 
-test("reads BAKKIE_URL first and still accepts BAAS_URL", async () => {
+test("reads the runtime URL from BAKKIE_URL", async () => {
   const env = (globalThis as typeof globalThis & { process: { env: Record<string, string | undefined> } }).process.env;
-  const saved = { BAKKIE_URL: env.BAKKIE_URL, BAAS_URL: env.BAAS_URL };
+  const saved = env.BAKKIE_URL;
   const seen: string[] = [];
   const fetch = (async (url: string | URL | Request, init?: RequestInit) => {
     seen.push(String(url));
-    assert.equal(new Headers(init?.headers).get("x-baas-sdk"), "bakkie");
+    assert.equal(new Headers(init?.headers).get("x-dws-sdk"), "bakkie");
     return response({ status: "ok" });
   }) as typeof globalThis.fetch;
   try {
-    env.BAAS_URL = "https://old.example.test";
     env.BAKKIE_URL = "https://new.example.test";
     await createBakkieClient({ fetch }).health.check();
-    delete env.BAKKIE_URL;
-    await createBaasClient({ fetch }).health.check();
     assert.match(seen[0], /^https:\/\/new\.example\.test\//);
-    assert.match(seen[1], /^https:\/\/old\.example\.test\//);
   } finally {
-    for (const [key, value] of Object.entries(saved)) {
-      if (value === undefined) delete env[key];
-      else env[key] = value;
-    }
+    if (saved === undefined) delete env.BAKKIE_URL;
+    else env.BAKKIE_URL = saved;
   }
 });
 
-test("createBakkieRuntime reads BAKKIE_RUNTIME_URL and BAKKIE_RUNTIME_TOKEN", () => {
+test("reads BAKKIE_RUNTIME_URL and BAKKIE_RUNTIME_TOKEN", () => {
   const env = (globalThis as typeof globalThis & { process: { env: Record<string, string | undefined> } }).process.env;
   const saved = { url: env.BAKKIE_RUNTIME_URL, token: env.BAKKIE_RUNTIME_TOKEN };
   try {

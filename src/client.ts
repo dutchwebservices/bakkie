@@ -1,7 +1,7 @@
 /**
  * Client for an application's generated runtime API. It is deliberately
- * separate from BaaSRuntime: this client uses an end-user or machine token,
- * while BaaSRuntime uses a server-only connection credential for telemetry.
+ * separate from BakkieRuntime: this client uses an end-user or machine token,
+ * while BakkieRuntime uses a server-only connection credential for telemetry.
  */
 
 export type EntityData = Record<string, unknown>;
@@ -89,11 +89,8 @@ export interface TokenStorage {
 
 export type AccessTokenSource = string | undefined | (() => string | undefined | Promise<string | undefined>);
 
-export interface BaaSClientOptions {
-  /**
-   * Generated runtime URL. Defaults to BAKKIE_APP_URL, BAKKIE_URL, VITE_BAKKIE_URL or
-   * NEXT_PUBLIC_BAKKIE_URL, then the older BAAS_APP_URL, BAAS_URL, VITE_BAAS_URL or NEXT_PUBLIC_BAAS_URL.
-   */
+export interface BakkieClientOptions {
+  /** Generated runtime URL. Defaults to BAKKIE_APP_URL, BAKKIE_URL, VITE_BAKKIE_URL or NEXT_PUBLIC_BAKKIE_URL. */
   url?: string;
   /** Initial bearer token or an async function that supplies the current token. */
   accessToken?: AccessTokenSource;
@@ -154,7 +151,7 @@ export interface FunctionInvokeOptions {
   headers?: HeadersInit;
 }
 
-export interface BaaSRequestOptions {
+export interface BakkieRequestOptions {
   method?: string;
   headers?: HeadersInit;
   body?: BodyInit | null;
@@ -162,14 +159,14 @@ export interface BaaSRequestOptions {
   signal?: AbortSignal;
 }
 
-export class BaaSError extends Error {
+export class BakkieError extends Error {
   readonly status: number;
   readonly detail?: unknown;
   readonly requestId?: string | null;
 
   constructor(message: string, options: { status: number; detail?: unknown; requestId?: string | null }) {
     super(message);
-    this.name = "BaaSError";
+    this.name = "BakkieError";
     this.status = options.status;
     this.detail = options.detail;
     this.requestId = options.requestId;
@@ -208,7 +205,7 @@ function normalizedUrl(value: string | undefined): string | undefined {
   return raw || undefined;
 }
 
-function resolveStorage(options: BaaSClientOptions): TokenStorage | undefined {
+function resolveStorage(options: BakkieClientOptions): TokenStorage | undefined {
   if (!options.persistSession) return undefined;
   if (options.storage) return options.storage;
   try {
@@ -247,7 +244,7 @@ function delay(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-async function errorFromResponse(response: Response): Promise<BaaSError> {
+async function errorFromResponse(response: Response): Promise<BakkieError> {
   const requestId = response.headers.get("x-request-id");
   let detail: unknown;
   let message = `Request failed with ${response.status}`;
@@ -265,10 +262,10 @@ async function errorFromResponse(response: Response): Promise<BaaSError> {
       // Preserve the status-based message.
     }
   }
-  return new BaaSError(message, { status: response.status, detail, requestId });
+  return new BakkieError(message, { status: response.status, detail, requestId });
 }
 
-export class BaaSClient {
+export class BakkieClient {
   readonly url: string;
   readonly auth: {
     signIn: (input: { username: string; password: string }) => Promise<AuthSession>;
@@ -323,18 +320,16 @@ export class BaaSClient {
   private readonly defaultHeaders: HeadersInit;
   private accessToken?: string;
 
-  constructor(options: BaaSClientOptions = {}) {
+  constructor(options: BakkieClientOptions = {}) {
     const url = normalizedUrl(
-      options.url ??
-        firstEnv("BAKKIE_APP_URL", "BAKKIE_URL", "VITE_BAKKIE_URL", "NEXT_PUBLIC_BAKKIE_URL") ??
-        firstEnv("BAAS_APP_URL", "BAAS_URL", "VITE_BAAS_URL", "NEXT_PUBLIC_BAAS_URL"),
+      options.url ?? firstEnv("BAKKIE_APP_URL", "BAKKIE_URL", "VITE_BAKKIE_URL", "NEXT_PUBLIC_BAKKIE_URL"),
     );
     if (!url) throw new Error("A generated runtime URL is required. Pass url or set BAKKIE_URL.");
     this.url = url;
     this.fetchImpl = options.fetch ?? globalThis.fetch?.bind(globalThis);
     this.tokenSource = options.accessToken;
     this.storageAdapter = resolveStorage(options);
-    this.storageKey = options.storageKey ?? `baas.session.${this.url}`;
+    this.storageKey = options.storageKey ?? `bakkie.session.${this.url}`;
     this.defaultHeaders = options.headers ?? {};
     if (typeof options.accessToken === "string") this.accessToken = options.accessToken;
 
@@ -396,7 +391,7 @@ export class BaaSClient {
     };
   }
 
-  async request(path: string, options: BaaSRequestOptions = {}): Promise<Response> {
+  async request(path: string, options: BakkieRequestOptions = {}): Promise<Response> {
     if (!this.fetchImpl) throw new Error("fetch is not available in this environment");
     const headers = new Headers(this.defaultHeaders);
     new Headers(options.headers).forEach((value, key) => headers.set(key, value));
@@ -404,7 +399,7 @@ export class BaaSClient {
       const token = await this.getAccessToken();
       if (token && !headers.has("authorization")) headers.set("authorization", `Bearer ${token}`);
     }
-    headers.set("x-baas-sdk", SDK_NAME);
+    headers.set("x-dws-sdk", SDK_NAME);
     const response = await this.fetchImpl(this.resolve(path), {
       method: options.method ?? "GET",
       headers,
@@ -597,16 +592,16 @@ export class BaaSClient {
     return (contentType.includes("application/json") ? response.json() : response.text()) as Promise<T>;
   }
 
-  private async getJson<T>(path: string, options: Omit<BaaSRequestOptions, "method"> = {}): Promise<T> {
+  private async getJson<T>(path: string, options: Omit<BakkieRequestOptions, "method"> = {}): Promise<T> {
     const response = await this.request(path, { ...options, method: "GET" });
     return response.json() as Promise<T>;
   }
 
-  private async postJson<T>(path: string, payload: unknown, options: Omit<BaaSRequestOptions, "method" | "body"> = {}): Promise<T> {
+  private async postJson<T>(path: string, payload: unknown, options: Omit<BakkieRequestOptions, "method" | "body"> = {}): Promise<T> {
     return this.writeJson<T>("POST", path, payload, options);
   }
 
-  private async patchJson<T>(path: string, payload: unknown, options: Omit<BaaSRequestOptions, "method" | "body"> = {}): Promise<T> {
+  private async patchJson<T>(path: string, payload: unknown, options: Omit<BakkieRequestOptions, "method" | "body"> = {}): Promise<T> {
     return this.writeJson<T>("PATCH", path, payload, options);
   }
 
@@ -615,7 +610,7 @@ export class BaaSClient {
     return response.json() as Promise<T>;
   }
 
-  private async writeJson<T>(method: string, path: string, payload: unknown, options: Omit<BaaSRequestOptions, "method" | "body"> = {}): Promise<T> {
+  private async writeJson<T>(method: string, path: string, payload: unknown, options: Omit<BakkieRequestOptions, "method" | "body"> = {}): Promise<T> {
     const headers = new Headers(options.headers);
     headers.set("Content-Type", "application/json");
     const response = await this.request(path, { ...options, method, headers, body: JSON.stringify(payload) });
@@ -633,6 +628,6 @@ function toBase64(value: string): string {
   return btoa(unescape(encodeURIComponent(value)));
 }
 
-export function createBaasClient(options: BaaSClientOptions = {}): BaaSClient {
-  return new BaaSClient(options);
+export function createBakkieClient(options: BakkieClientOptions = {}): BakkieClient {
+  return new BakkieClient(options);
 }
