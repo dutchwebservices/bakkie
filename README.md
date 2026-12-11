@@ -1,31 +1,55 @@
-# BaaS TypeScript SDK
+# Bakkie
 
-Use one TypeScript package for an application's data, authentication, runtime
-users, object storage, event stream, webhooks, functions, project settings, and
-server telemetry.
+**The backend your AI coding agent can't get wrong.** One TypeScript package for
+your app's data, sign-in, runtime users, file storage, realtime events,
+webhooks, functions, project settings and server telemetry. Every record is
+private to the user who created it, until you decide otherwise.
+
+Bakkie is made by [Dutch Web Services](https://dutchwebservices.com) and hosted
+in Amsterdam. "Bakkie" is Dutch for a cup of coffee.
 
 ## Install
 
-The public source installation does not require a package-registry token:
-
 ```bash
-npm install github:dutchwebservices/baas-runtime#v0.6.8
+npm install bakkie
 ```
 
-For an agent-assisted integration, install the public Codex skill from
-`dutchwebservices/baas-runtime` at `skills/baas-typescript-integration`, then
-ask Codex to integrate the current app with BaaS. The skill inspects the
-runtime's OpenAPI document, adds typed client code, and verifies the real app
-flow.
+For an agent-assisted integration, install the Bakkie skills and ask your coding
+agent to connect the current app to Bakkie:
+
+```bash
+curl -fsSL https://baas.dutchwebservices.com/skills/install.sh | sh
+```
+
+The `bakkie-typescript-integration` skill inspects the runtime's OpenAPI
+document, adds typed client code, and verifies the real app flow, including
+that a second user can't read the first user's data.
+
+### Coming from `@dutchwebservices/baas-runtime`
+
+This package was called `@dutchwebservices/baas-runtime`. Change the import to
+`bakkie`; nothing else has to change. The older names keep working next to the
+new ones:
+
+| Bakkie name | Older name, still supported |
+| --- | --- |
+| `createBakkieClient` | `createBaasClient` |
+| `createBakkieRuntime` | `createBaasRuntime` |
+| `BakkieClient`, `BakkieError`, `BakkieRuntime` | `BaaSClient`, `BaaSError`, `BaaSRuntime` |
+| `BAKKIE_URL`, `BAKKIE_APP_URL`, `VITE_BAKKIE_URL`, `NEXT_PUBLIC_BAKKIE_URL` | `BAAS_URL`, `BAAS_APP_URL`, `VITE_BAAS_URL`, `NEXT_PUBLIC_BAAS_URL` |
+| `BAKKIE_RUNTIME_URL`, `BAKKIE_RUNTIME_TOKEN` | `BAAS_RUNTIME_URL`, `BAAS_RUNTIME_TOKEN` |
+| `bakkie` command | `baas-cli` command |
+
+When both are set, the Bakkie name wins.
 
 ## Application client
 
 Use `createBaasClient` in browser code, server code, or a BFF. It only uses an
-end-user access token or a machine token. Never put `BAAS_RUNTIME_TOKEN` in
+end-user access token or a machine token. Never put `BAKKIE_RUNTIME_TOKEN` (or `BAAS_RUNTIME_TOKEN`) in
 browser-delivered environment variables.
 
 ```ts
-import { createBaasClient } from "@dutchwebservices/baas-runtime";
+import { createBakkieClient } from "bakkie";
 
 type Order = {
   title: string;
@@ -33,13 +57,13 @@ type Order = {
   status: "draft" | "paid";
 };
 
-export const baas = createBaasClient({
-  url: import.meta.env.VITE_BAAS_URL,
+export const bakkie = createBakkieClient({
+  url: import.meta.env.VITE_BAKKIE_URL,
   persistSession: true,
 });
 
-const session = await baas.auth.signIn({ username, password });
-const orders = baas.entities.collection<Order>("orders");
+const session = await bakkie.auth.signIn({ username, password });
+const orders = bakkie.entities.collection<Order>("orders");
 const order = await orders.create({ title: "Website order", total: 49, status: "draft" });
 const mine = await orders.list({ limit: 50 });
 ```
@@ -60,9 +84,9 @@ only a convenience layer; it never elevates permissions.
 ## Storage and realtime
 
 ```ts
-await baas.storage.upload("products/sku-1.png", file, { contentType: file.type });
+await bakkie.storage.upload("products/sku-1.png", file, { contentType: file.type });
 
-const subscription = baas.events.subscribe({
+const subscription = bakkie.events.subscribe({
   entities: ["orders"],
   onEvent(event) {
     console.log(event.event_type, event.payload);
@@ -76,21 +100,22 @@ subscription.close();
 ## Functions
 
 ```ts
-const report = await baas.functions.invoke<{ total: number }>("/reports/daily", {
+const report = await bakkie.functions.invoke<{ total: number }>("/reports/daily", {
   body: { date: "2026-07-10" },
 });
 ```
 
 ## Server connection, users, service accounts, storage, cache, schemas, telemetry, and settings
 
-Use the separate server-only helper after `baas-cli runtime connect`. The CLI
+Use the separate server-only helper after `bakkie runtime connect`. The CLI
 writes `BAAS_RUNTIME_URL`, `BAAS_RUNTIME_TOKEN`, and the generated runtime's
-`BAAS_APP_URL` to a private `.env.local` file.
+`BAAS_APP_URL` to a private `.env.local` file. The SDK reads those names as well
+as their `BAKKIE_` equivalents.
 
 ```ts
-import { createBaasRuntime } from "@dutchwebservices/baas-runtime";
+import { createBakkieRuntime } from "bakkie";
 
-const runtime = createBaasRuntime({
+const runtime = createBakkieRuntime({
   service: "orders-api",
   users: {
     async list() {
@@ -275,8 +300,8 @@ runtime.metrics.increment("orders.created");
 runtime.logs.info("Checkout completed", { orderId: "ord_123" });
 ```
 
-With a `users` adapter, runtime users become manageable from the BaaS dashboard
-and `baas-cli users` commands. The adapter must call the application's existing
+With a `users` adapter, runtime users become manageable from the Bakkie dashboard
+and `bakkie users` commands. The adapter must call the application's existing
 user service so its normal validation, password hashing, roles, and audit logic
 remain authoritative. `list` and `create` must return only safe profile fields:
 `id`, `username`, `email`, `name`, `roles`, `created_at`, and
@@ -293,7 +318,7 @@ await runtime.users.sync();
 ```
 
 With a `serviceAccounts` adapter, machine credentials become manageable from
-the BaaS dashboard and `baas-cli service-accounts` commands. BaaS generates a
+the Bakkie dashboard and `bakkie service-accounts` commands. Bakkie generates a
 client id and one-time secret, delivers them directly to the connected
 adapter, and immediately removes the secret from the command record. The
 application must validate scopes, hash the secret through its normal
@@ -303,14 +328,14 @@ SDK strips secret and hash fields defensively.
 
 `create()` must be idempotent by `clientId`. A runtime may commit the credential
 before a transient network failure prevents the command result from reaching
-BaaS; retrying that command must return the existing public account metadata
+Bakkie; retrying that command must return the existing public account metadata
 instead of creating a second credential.
 
-Token exchange stays in the application at the returned `token_url`. BaaS does
+Token exchange stays in the application at the returned `token_url`. Bakkie does
 not mirror external credentials and cannot mint tokens for them. Deleting a
 service account must revoke it in the application's credential store.
 
-With a `storage` adapter, the project dashboard and `baas-cli storage`
+With a `storage` adapter, the project dashboard and `bakkie storage`
 commands can list, upload, download, and delete objects through the
 application's existing object-store service. The SDK advertises this capability
 only while the adapter is configured and its heartbeat is current, so an
@@ -318,7 +343,7 @@ organization admin can distinguish a real integration from configuration
 alone. Provider credentials remain inside the application.
 
 With a `cache` adapter, Application Cache becomes manageable from the project
-dashboard and `baas-cli cache` commands. The contract exposes only bounded
+dashboard and `bakkie cache` commands. The contract exposes only bounded
 list/get/set/delete/clear operations for JSON values. It never accepts an
 arbitrary cache command or connection credential. The adapter must translate
 every logical key to a physical organization-and-project namespace, for
@@ -338,7 +363,7 @@ migration boundary. The application remains the schema authority: `read()`
 returns its canonical declarative model and stable revision, while `apply()`
 must validate, authorize, and atomically migrate that model only when
 `expectedRevision` still matches. A stale revision must fail rather than
-silently overwriting another administrator's change. BaaS never receives
+silently overwriting another administrator's change. Bakkie never receives
 database credentials and never sends raw database commands to an external
 application.
 
@@ -365,9 +390,9 @@ authorization, validation, idempotency, audit, and event-dispatch path.
 
 With a `logsAdapter`, project administrators can inspect the connected
 application's structured log history from the dashboard and
-`baas-cli runtime-logs`. This is separate from `runtime.logs`, which sends new
+`bakkie runtime-logs`. This is separate from `runtime.logs`, which sends new
 telemetry to the central log sink. The adapter remains read-only and queries
-the application's existing, project-scoped log service; BaaS never receives a
+the application's existing, project-scoped log service; Bakkie never receives a
 log-store credential or an arbitrary query language.
 
 `listSources()` returns a bounded catalog of safe source keys. `query()`
@@ -382,7 +407,7 @@ access policy. Query text and returned entries are removed from durable
 control-plane command history after the active request.
 
 The `integrations` probes make the connected runtime's implementation status
-visible in the BaaS dashboard. A probe must be a bounded, side-effect-free
+visible in the Bakkie dashboard. A probe must be a bounded, side-effect-free
 readiness check for the running service; never return a hardcoded `true`.
 `users` automatically verifies `runtime-users`, `serviceAccounts`
 automatically verifies `service-accounts`, `storage` automatically verifies
@@ -410,13 +435,13 @@ reported as degraded without sending the error or internal connection details
 to the control plane.
 
 Dashboard and CLI transfers through the administration bridge are limited to
-4 MiB per object. Use `createBaasClient().storage` or the application's direct
+4 MiB per object. Use `createBakkieClient().storage` or the application's direct
 upload flow for larger objects.
 
-Start one `BaaSRuntime` instance per long-running server process, never in
+Start one `BakkieRuntime` instance per long-running server process, never in
 browser code. Keep heartbeat enabled when a user, service-account, storage,
 cache, schema, function, cron, webhook, event-stream, or log adapter is configured;
-the SDK rejects that unsafe combination otherwise. `BaaSRuntime` also reports
+the SDK rejects that unsafe combination otherwise. `BakkieRuntime` also reports
 health, metrics, logs, custom events, and reads non-secret project settings.
 Its connection credential is server-only and cannot be used as an end-user or
 runtime-admin access token.
@@ -424,45 +449,45 @@ runtime-admin access token.
 Verify the connected user store from the CLI:
 
 ```bash
-baas-cli users list PROJECT_ID
-baas-cli users create PROJECT_ID --username jane --password 'use-a-secret-value'
-baas-cli users delete PROJECT_ID jane
+bakkie users list PROJECT_ID
+bakkie users create PROJECT_ID --username jane --password 'use-a-secret-value'
+bakkie users delete PROJECT_ID jane
 ```
 
 Verify the connected service-account store from the CLI. The create response
 contains the secret once; store it securely before continuing:
 
 ```bash
-baas-cli service-accounts list PROJECT_ID
-baas-cli service-accounts create PROJECT_ID --name reporting --scope 'reports:read'
-baas-cli service-accounts delete PROJECT_ID CLIENT_ID
+bakkie service-accounts list PROJECT_ID
+bakkie service-accounts create PROJECT_ID --name reporting --scope 'reports:read'
+bakkie service-accounts delete PROJECT_ID CLIENT_ID
 ```
 
 Verify the connected object store from the CLI:
 
 ```bash
-baas-cli storage status PROJECT_ID
-baas-cli storage list PROJECT_ID --prefix documents/
-baas-cli storage upload PROJECT_ID documents/example.pdf --file ./example.pdf
-baas-cli storage download PROJECT_ID documents/example.pdf --out ./example.pdf
-baas-cli storage delete PROJECT_ID documents/example.pdf
+bakkie storage status PROJECT_ID
+bakkie storage list PROJECT_ID --prefix documents/
+bakkie storage upload PROJECT_ID documents/example.pdf --file ./example.pdf
+bakkie storage download PROJECT_ID documents/example.pdf --out ./example.pdf
+bakkie storage delete PROJECT_ID documents/example.pdf
 ```
 
 Verify the connected application cache from the CLI. Use only disposable
 logical keys; no cache connection details are required:
 
 ```bash
-baas-cli cache status PROJECT_ID
-baas-cli cache list PROJECT_ID --prefix smoke/
-baas-cli cache set PROJECT_ID smoke/example --value '{"ok":true}' --ttl-seconds 300
-baas-cli cache get PROJECT_ID smoke/example
-baas-cli cache delete PROJECT_ID smoke/example
-baas-cli cache clear PROJECT_ID --prefix smoke/
+bakkie cache status PROJECT_ID
+bakkie cache list PROJECT_ID --prefix smoke/
+bakkie cache set PROJECT_ID smoke/example --value '{"ok":true}' --ttl-seconds 300
+bakkie cache get PROJECT_ID smoke/example
+bakkie cache delete PROJECT_ID smoke/example
+bakkie cache clear PROJECT_ID --prefix smoke/
 ```
 
-With a `functions` adapter, the dashboard and `baas-cli functions` commands
+With a `functions` adapter, the dashboard and `bakkie functions` commands
 can list, test-invoke, enable, disable, and configure bounded auth/rate-limit
-settings for handlers registered by the application. BaaS never uploads or
+settings for handlers registered by the application. Bakkie never uploads or
 evaluates source code in a connected runtime. Keep the registry static, expose
 only safe metadata, invoke through the normal authorization/business-logic
 path, and return safe JSON. Invocation payloads are limited to 64 KiB and
@@ -470,14 +495,14 @@ results to 256 KiB. Make durable handlers idempotent because commands may be
 retried.
 
 ```bash
-baas-cli functions status PROJECT_ID
-baas-cli functions list PROJECT_ID
-baas-cli functions invoke PROJECT_ID FUNCTION_REF --payload '{"smoke":true}'
-baas-cli functions configure PROJECT_ID FUNCTION_REF --enabled
+bakkie functions status PROJECT_ID
+bakkie functions list PROJECT_ID
+bakkie functions invoke PROJECT_ID FUNCTION_REF --payload '{"smoke":true}'
+bakkie functions configure PROJECT_ID FUNCTION_REF --enabled
 ```
 
 With a `cron` adapter, schedules become manageable from the project dashboard
-and top-level `baas-cli cron` commands. The application remains responsible for
+and top-level `bakkie cron` commands. The application remains responsible for
 durable schedule persistence, next/last-run metadata, target dispatch,
 distributed locks, idempotency, overlap policy, bounded retries, and audit
 logs. `listTargets()` must return only stable application-owned function or
@@ -490,31 +515,31 @@ results. Scheduled and manual runs must use the same execution path, and a
 distributed lease must prevent two replicas from running the same occurrence.
 
 ```bash
-baas-cli cron status PROJECT_ID
-baas-cli cron targets PROJECT_ID
-baas-cli cron list PROJECT_ID
-baas-cli cron create PROJECT_ID --name smoke --schedule '*/15 * * * *' \
+bakkie cron status PROJECT_ID
+bakkie cron targets PROJECT_ID
+bakkie cron list PROJECT_ID
+bakkie cron create PROJECT_ID --name smoke --schedule '*/15 * * * *' \
   --timezone UTC --target daily-report --target-type function \
   --payload '{"smoke":true}' --disable
-baas-cli cron update PROJECT_ID SCHEDULE_REF --enable
-baas-cli cron run PROJECT_ID SCHEDULE_REF
-baas-cli cron delete PROJECT_ID SCHEDULE_REF
+bakkie cron update PROJECT_ID SCHEDULE_REF --enable
+bakkie cron run PROJECT_ID SCHEDULE_REF
+bakkie cron delete PROJECT_ID SCHEDULE_REF
 ```
 
 Always delete the disposable schedule and revert any disposable function
 configuration after verification.
 
 With a `webhooks` adapter, subscriptions become manageable from the project
-dashboard and top-level `baas-cli webhooks` commands. The connected application
+dashboard and top-level `bakkie webhooks` commands. The connected application
 remains responsible for durable subscription and delivery records, event
 dispatch, destination validation, request signing, retries, secret storage,
-and audit history. BaaS never sends an event on the application's behalf and
+and audit history. Bakkie never sends an event on the application's behalf and
 never receives a stored signing secret.
 
 `listEventTypes()` must expose only stable event keys the application really
 publishes. Validate those keys and optional entity filters again in `create()`
 and `update()`. Store signing secrets encrypted at rest and return a plaintext
-secret only from `create()` or `rotateSecret()`; BaaS reveals it once and
+secret only from `create()` or `rotateSecret()`; Bakkie reveals it once and
 removes it from command state immediately after the active request completes.
 `list()` must return only public metadata and whether a secret exists.
 
@@ -529,16 +554,16 @@ Never expose response bodies, credentials, stack traces, or internal URLs in
 `last_error`; return only a short safe diagnostic.
 
 ```bash
-baas-cli webhooks status PROJECT_ID
-baas-cli webhooks event-types PROJECT_ID
-baas-cli webhooks list PROJECT_ID
-baas-cli webhooks create PROJECT_ID --name smoke \
+bakkie webhooks status PROJECT_ID
+bakkie webhooks event-types PROJECT_ID
+bakkie webhooks list PROJECT_ID
+bakkie webhooks create PROJECT_ID --name smoke \
   --url https://receiver.example/webhooks/smoke \
   --event-type order.created --entity orders --disable
-baas-cli webhooks edit PROJECT_ID SUBSCRIPTION_REF --enable
-baas-cli webhooks retry PROJECT_ID SUBSCRIPTION_REF
-baas-cli webhooks rotate-secret PROJECT_ID SUBSCRIPTION_REF
-baas-cli webhooks delete PROJECT_ID SUBSCRIPTION_REF
+bakkie webhooks edit PROJECT_ID SUBSCRIPTION_REF --enable
+bakkie webhooks retry PROJECT_ID SUBSCRIPTION_REF
+bakkie webhooks rotate-secret PROJECT_ID SUBSCRIPTION_REF
+bakkie webhooks delete PROJECT_ID SUBSCRIPTION_REF
 ```
 
 Use a disposable receiver and subscription for verification. Confirm a signed
@@ -547,15 +572,15 @@ visibility, then delete the subscription and receiver data.
 
 With an `eventStream` adapter, channels, bounded event history, authorized test
 publishing, and public connection metadata become manageable from the project
-dashboard and `baas-cli events` commands.
+dashboard and `bakkie events` commands.
 
 ```bash
-baas-cli events status PROJECT_ID
-baas-cli events channels PROJECT_ID
-baas-cli events list PROJECT_ID --channel smoke --limit 25
-baas-cli events publish PROJECT_ID --channel smoke \
+bakkie events status PROJECT_ID
+bakkie events channels PROJECT_ID
+bakkie events list PROJECT_ID --channel smoke --limit 25
+bakkie events publish PROJECT_ID --channel smoke \
   --event-type smoke.event --payload '{"source":"baas-smoke"}'
-baas-cli events connection PROJECT_ID
+bakkie events connection PROJECT_ID
 ```
 
 Publish only to a dedicated smoke channel. The bridge intentionally has no
@@ -563,12 +588,12 @@ arbitrary event deletion operation, so remove the disposable record through
 the application's administration path or verify its short retention policy.
 
 With a `logsAdapter`, bounded application log history is queryable from the
-project dashboard and `baas-cli runtime-logs` commands:
+project dashboard and `bakkie runtime-logs` commands:
 
 ```bash
-baas-cli runtime-logs status PROJECT_ID
-baas-cli runtime-logs sources PROJECT_ID
-baas-cli runtime-logs list PROJECT_ID \
+bakkie runtime-logs status PROJECT_ID
+bakkie runtime-logs sources PROJECT_ID
+bakkie runtime-logs list PROJECT_ID \
   --level ERROR \
   --source api \
   --service checkout \

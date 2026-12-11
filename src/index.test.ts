@@ -2,9 +2,16 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  BaaSClient,
   BaaSError,
+  BakkieClient,
+  BakkieError,
   createBaasClient,
   createBaasRuntime,
+  createBakkieClient,
+  createBakkieRuntime,
+  SDK_NAME,
+  VERSION,
   validateRuntimeSchemaDocument,
   type ConnectedRuntimeCacheEntry,
   type ConnectedRuntimeServiceAccount,
@@ -1822,4 +1829,66 @@ test("surfaces runtime errors as typed client errors", async () => {
     () => client.auth.me(),
     (error: unknown) => error instanceof BaaSError && error.status === 401 && error.requestId === "req-1",
   );
+});
+
+test("the default fetch keeps its browser receiver", async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = async function (this: unknown) {
+    assert.equal(this, globalThis, "native browser fetch rejects an SDK instance as its receiver");
+    return response({ status: "ok" });
+  } as typeof fetch;
+  try {
+    const client = createBaasClient({ url: "https://runtime.example.test" });
+    assert.deepEqual(await client.health.check(), { status: "ok" });
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("the Bakkie names are the same SDK as the BaaS names", () => {
+  assert.equal(SDK_NAME, "bakkie");
+  assert.match(VERSION, /^\d+\.\d+\.\d+$/);
+  assert.equal(BakkieClient, BaaSClient);
+  assert.equal(BakkieError, BaaSError);
+  assert.ok(createBakkieClient({ url: "https://runtime.example.test" }) instanceof BaaSClient);
+});
+
+test("reads BAKKIE_URL first and still accepts BAAS_URL", async () => {
+  const env = (globalThis as typeof globalThis & { process: { env: Record<string, string | undefined> } }).process.env;
+  const saved = { BAKKIE_URL: env.BAKKIE_URL, BAAS_URL: env.BAAS_URL };
+  const seen: string[] = [];
+  const fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+    seen.push(String(url));
+    assert.equal(new Headers(init?.headers).get("x-baas-sdk"), "bakkie");
+    return response({ status: "ok" });
+  }) as typeof globalThis.fetch;
+  try {
+    env.BAAS_URL = "https://old.example.test";
+    env.BAKKIE_URL = "https://new.example.test";
+    await createBakkieClient({ fetch }).health.check();
+    delete env.BAKKIE_URL;
+    await createBaasClient({ fetch }).health.check();
+    assert.match(seen[0], /^https:\/\/new\.example\.test\//);
+    assert.match(seen[1], /^https:\/\/old\.example\.test\//);
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete env[key];
+      else env[key] = value;
+    }
+  }
+});
+
+test("createBakkieRuntime reads BAKKIE_RUNTIME_URL and BAKKIE_RUNTIME_TOKEN", () => {
+  const env = (globalThis as typeof globalThis & { process: { env: Record<string, string | undefined> } }).process.env;
+  const saved = { url: env.BAKKIE_RUNTIME_URL, token: env.BAKKIE_RUNTIME_TOKEN };
+  try {
+    env.BAKKIE_RUNTIME_URL = "https://api.example.test";
+    env.BAKKIE_RUNTIME_TOKEN = "runtime-token";
+    assert.equal(createBakkieRuntime().enabled, true);
+  } finally {
+    if (saved.url === undefined) delete env.BAKKIE_RUNTIME_URL;
+    else env.BAKKIE_RUNTIME_URL = saved.url;
+    if (saved.token === undefined) delete env.BAKKIE_RUNTIME_TOKEN;
+    else env.BAKKIE_RUNTIME_TOKEN = saved.token;
+  }
 });

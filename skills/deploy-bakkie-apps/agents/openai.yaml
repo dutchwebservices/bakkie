@@ -1,0 +1,4 @@
+interface:
+  display_name: "Deploy Bakkie Apps"
+  short_description: "Create, connect, and deploy Bakkie apps with the bakkie CLI"
+  default_prompt: "Use $deploy-bakkie-apps to create or deploy this app, connect it to Bakkie, and verify the deployment."

@@ -1,7 +1,7 @@
 {
-  "name": "@dutchwebservices/baas-runtime",
-  "version": "0.6.10",
-  "description": "TypeScript client for BaaS runtime data, auth, storage, events, functions, settings, and telemetry.",
+  "name": "bakkie",
+  "version": "0.7.0",
+  "description": "TypeScript client for Bakkie: data, sign-in, storage, realtime events, functions, settings and telemetry for apps built with AI coding agents.",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -27,28 +27,28 @@
     "prepack": "npm run build"
   },
   "publishConfig": {
-    "registry": "https://npm.pkg.github.com",
     "access": "public"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/dutchwebservices/baas-runtime.git"
+    "url": "git+https://github.com/dutchwebservices/bakkie.git"
   },
   "bugs": {
-    "url": "https://github.com/dutchwebservices/baas-runtime/issues"
+    "url": "https://github.com/dutchwebservices/bakkie/issues"
   },
-  "homepage": "https://github.com/dutchwebservices/baas-runtime#readme",
+  "homepage": "https://dutchwebservices.com",
   "keywords": [
+    "bakkie",
     "baas",
-    "runtime",
+    "backend",
+    "backend-as-a-service",
     "typescript",
     "auth",
     "data",
     "storage",
     "realtime",
     "functions",
-    "metrics",
-    "logs"
+    "ai-agents"
   ],
   "engines": {
     "node": ">=18"

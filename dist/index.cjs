@@ -23,10 +23,16 @@ __export(index_exports, {
   BaaSClient: () => BaaSClient,
   BaaSError: () => BaaSError,
   BaaSRuntime: () => BaaSRuntime,
+  BakkieClient: () => BaaSClient,
+  BakkieError: () => BaaSError,
+  BakkieRuntime: () => BaaSRuntime,
   RUNTIME_INTEGRATION_CAPABILITIES: () => RUNTIME_INTEGRATION_CAPABILITIES,
+  SDK_NAME: () => SDK_NAME,
   VERSION: () => VERSION,
   createBaasClient: () => createBaasClient,
   createBaasRuntime: () => createBaasRuntime,
+  createBakkieClient: () => createBaasClient,
+  createBakkieRuntime: () => createBakkieRuntime,
   validateRuntimeSchemaDocument: () => validateRuntimeSchemaDocument
 });
 module.exports = __toCommonJS(index_exports);
@@ -48,6 +54,14 @@ function processEnv(name) {
   const candidate = globalThis;
   return candidate.process?.env?.[name];
 }
+function firstEnv(...names) {
+  for (const name of names) {
+    const value = processEnv(name);
+    if (value) return value;
+  }
+  return void 0;
+}
+var SDK_NAME = "bakkie";
 function normalizedUrl(value) {
   const raw = value?.trim().replace(/\/+$/, "");
   return raw || void 0;
@@ -118,11 +132,11 @@ var BaaSClient = class {
   accessToken;
   constructor(options = {}) {
     const url = normalizedUrl(
-      options.url ?? processEnv("BAAS_APP_URL") ?? processEnv("BAAS_URL") ?? processEnv("VITE_BAAS_URL") ?? processEnv("NEXT_PUBLIC_BAAS_URL")
+      options.url ?? firstEnv("BAKKIE_APP_URL", "BAKKIE_URL", "VITE_BAKKIE_URL", "NEXT_PUBLIC_BAKKIE_URL") ?? firstEnv("BAAS_APP_URL", "BAAS_URL", "VITE_BAAS_URL", "NEXT_PUBLIC_BAAS_URL")
     );
-    if (!url) throw new Error("A generated runtime URL is required. Pass url or set BAAS_URL.");
+    if (!url) throw new Error("A generated runtime URL is required. Pass url or set BAKKIE_URL.");
     this.url = url;
-    this.fetchImpl = options.fetch ?? globalThis.fetch;
+    this.fetchImpl = options.fetch ?? globalThis.fetch?.bind(globalThis);
     this.tokenSource = options.accessToken;
     this.storageAdapter = resolveStorage(options);
     this.storageKey = options.storageKey ?? `baas.session.${this.url}`;
@@ -191,7 +205,7 @@ var BaaSClient = class {
       const token = await this.getAccessToken();
       if (token && !headers.has("authorization")) headers.set("authorization", `Bearer ${token}`);
     }
-    headers.set("x-baas-sdk", "@dutchwebservices/baas-runtime");
+    headers.set("x-baas-sdk", SDK_NAME);
     const response = await this.fetchImpl(this.resolve(path), {
       method: options.method ?? "GET",
       headers,
@@ -401,7 +415,7 @@ function createBaasClient(options = {}) {
 }
 
 // src/index.ts
-var VERSION = "0.6.10";
+var VERSION = "0.7.0";
 var RUNTIME_INTEGRATION_CAPABILITIES = [
   "runtime-users",
   "blob-storage",
@@ -512,6 +526,13 @@ var RUNTIME_SCHEMA_DELETE_ACTIONS = /* @__PURE__ */ new Set([
 function processEnv2(name) {
   const candidate = globalThis;
   return candidate.process?.env?.[name];
+}
+function firstEnv2(...names) {
+  for (const name of names) {
+    const value = processEnv2(name);
+    if (value) return value;
+  }
+  return void 0;
 }
 function normalizedUrl2(value) {
   const raw = value?.trim().replace(/\/+$/, "");
@@ -1678,11 +1699,13 @@ var BaaSRuntime = class {
   settingsEtag;
   started = false;
   constructor(options = {}) {
-    this.endpoint = normalizedUrl2(options.endpoint ?? processEnv2("BAAS_RUNTIME_URL") ?? processEnv2("BAAS_API_URL"));
-    this.token = safeString(options.token ?? processEnv2("BAAS_RUNTIME_TOKEN")) || void 0;
+    this.endpoint = normalizedUrl2(
+      options.endpoint ?? firstEnv2("BAKKIE_RUNTIME_URL", "BAKKIE_API_URL", "BAAS_RUNTIME_URL", "BAAS_API_URL")
+    );
+    this.token = safeString(options.token ?? firstEnv2("BAKKIE_RUNTIME_TOKEN", "BAAS_RUNTIME_TOKEN")) || void 0;
     this.enabled = Boolean(this.endpoint && this.token);
-    this.service = safeString(options.service ?? processEnv2("BAAS_RUNTIME_SERVICE")) || void 0;
-    this.environment = safeString(options.environment ?? processEnv2("BAAS_RUNTIME_ENV")) || void 0;
+    this.service = safeString(options.service ?? firstEnv2("BAKKIE_RUNTIME_SERVICE", "BAAS_RUNTIME_SERVICE")) || void 0;
+    this.environment = safeString(options.environment ?? firstEnv2("BAKKIE_RUNTIME_ENV", "BAAS_RUNTIME_ENV")) || void 0;
     this.maxQueueSize = Math.max(1, options.maxQueueSize ?? DEFAULT_MAX_QUEUE_SIZE);
     this.flushIntervalMs = Math.max(0, options.flushIntervalMs ?? DEFAULT_FLUSH_INTERVAL_MS);
     this.timeoutMs = Math.max(100, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
@@ -1706,7 +1729,7 @@ var BaaSRuntime = class {
       throw new Error("Connected runtime management requires heartbeat to remain enabled");
     }
     if (options.required && !this.enabled) {
-      throw new Error("BAAS_RUNTIME_URL and BAAS_RUNTIME_TOKEN are required for this runtime");
+      throw new Error("BAKKIE_RUNTIME_URL and BAKKIE_RUNTIME_TOKEN (or BAAS_RUNTIME_URL and BAAS_RUNTIME_TOKEN) are required for this runtime");
     }
     this.metrics = {
       increment: (name, value = 1, attributes) => this.queueMetric(name, value, "counter", "count", attributes),
@@ -1889,7 +1912,7 @@ var BaaSRuntime = class {
       const userRoleCatalog = await this.userRoleCatalog();
       const payload = {
         runtime_name: this.service,
-        sdk_name: "@dutchwebservices/baas-runtime",
+        sdk_name: SDK_NAME,
         sdk_version: VERSION,
         capabilities,
         capability_manifest_version: 1,
@@ -2591,7 +2614,7 @@ var BaaSRuntime = class {
         signal: controller.signal,
         headers: {
           Authorization: `Bearer ${this.token}`,
-          "X-Baas-SDK": "@dutchwebservices/baas-runtime",
+          "X-Baas-SDK": SDK_NAME,
           "X-Baas-SDK-Version": VERSION,
           ...init.headers ?? {}
         }
@@ -2607,6 +2630,7 @@ var BaaSRuntime = class {
     }
   }
 };
+var createBakkieRuntime = (options = {}) => createBaasRuntime(options);
 function createBaasRuntime(options = {}) {
   return new BaaSRuntime(options);
 }
@@ -2615,10 +2639,16 @@ function createBaasRuntime(options = {}) {
   BaaSClient,
   BaaSError,
   BaaSRuntime,
+  BakkieClient,
+  BakkieError,
+  BakkieRuntime,
   RUNTIME_INTEGRATION_CAPABILITIES,
+  SDK_NAME,
   VERSION,
   createBaasClient,
   createBaasRuntime,
+  createBakkieClient,
+  createBakkieRuntime,
   validateRuntimeSchemaDocument
 });
 //# sourceMappingURL=index.cjs.map

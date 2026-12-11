@@ -1,18 +1,28 @@
 /**
- * BaaS Runtime SDK.  It has no runtime dependencies and is safe to use in
- * Node 18+ servers, including applications that are not hosted by BaaS.
+ * Bakkie SDK (formerly the BaaS Runtime SDK, @dutchwebservices/baas-runtime).
+ * It has no runtime dependencies and is safe to use in Node 18+ servers,
+ * including applications that are not hosted by Bakkie. The older BaaS names
+ * (createBaasClient, BAAS_URL, ...) keep working next to the Bakkie names.
  */
 
-export const VERSION = "0.6.10";
+import { SDK_NAME } from "./client.js";
+
+export const VERSION = "0.7.0";
 
 export {
   BaaSClient,
+  BaaSClient as BakkieClient,
   BaaSError,
+  BaaSError as BakkieError,
   createBaasClient,
+  createBaasClient as createBakkieClient,
+  SDK_NAME,
   type AccessTokenSource,
   type AuthSession,
   type BaaSClientOptions,
+  type BaaSClientOptions as BakkieClientOptions,
   type BaaSRequestOptions,
+  type BaaSRequestOptions as BakkieRequestOptions,
   type EntityCollection,
   type EntityData,
   type EntityDocument,
@@ -650,9 +660,9 @@ export interface RuntimeIntegrationManifestEntry {
 }
 
 export interface BaaSRuntimeOptions {
-  /** Control-plane API URL. Defaults to BAAS_RUNTIME_URL then BAAS_API_URL. */
+  /** Control-plane API URL. Defaults to BAKKIE_RUNTIME_URL, BAKKIE_API_URL, BAAS_RUNTIME_URL, then BAAS_API_URL. */
   endpoint?: string;
-  /** Project-scoped runtime credential. Defaults to BAAS_RUNTIME_TOKEN. */
+  /** Project-scoped runtime credential. Defaults to BAKKIE_RUNTIME_TOKEN, then BAAS_RUNTIME_TOKEN. */
   token?: string;
   /** A readable name shown on the project connection page. */
   service?: string;
@@ -895,6 +905,15 @@ function processEnv(name: string): string | undefined {
     process?: { env?: Record<string, string | undefined> };
   };
   return candidate.process?.env?.[name];
+}
+
+/** The first of these environment variables that is set. */
+function firstEnv(...names: string[]): string | undefined {
+  for (const name of names) {
+    const value = processEnv(name);
+    if (value) return value;
+  }
+  return undefined;
 }
 
 function normalizedUrl(value: string | undefined): string | undefined {
@@ -2275,11 +2294,13 @@ export class BaaSRuntime {
   private started = false;
 
   constructor(options: BaaSRuntimeOptions = {}) {
-    this.endpoint = normalizedUrl(options.endpoint ?? processEnv("BAAS_RUNTIME_URL") ?? processEnv("BAAS_API_URL"));
-    this.token = safeString(options.token ?? processEnv("BAAS_RUNTIME_TOKEN")) || undefined;
+    this.endpoint = normalizedUrl(
+      options.endpoint ?? firstEnv("BAKKIE_RUNTIME_URL", "BAKKIE_API_URL", "BAAS_RUNTIME_URL", "BAAS_API_URL"),
+    );
+    this.token = safeString(options.token ?? firstEnv("BAKKIE_RUNTIME_TOKEN", "BAAS_RUNTIME_TOKEN")) || undefined;
     this.enabled = Boolean(this.endpoint && this.token);
-    this.service = safeString(options.service ?? processEnv("BAAS_RUNTIME_SERVICE")) || undefined;
-    this.environment = safeString(options.environment ?? processEnv("BAAS_RUNTIME_ENV")) || undefined;
+    this.service = safeString(options.service ?? firstEnv("BAKKIE_RUNTIME_SERVICE", "BAAS_RUNTIME_SERVICE")) || undefined;
+    this.environment = safeString(options.environment ?? firstEnv("BAKKIE_RUNTIME_ENV", "BAAS_RUNTIME_ENV")) || undefined;
     this.maxQueueSize = Math.max(1, options.maxQueueSize ?? DEFAULT_MAX_QUEUE_SIZE);
     this.flushIntervalMs = Math.max(0, options.flushIntervalMs ?? DEFAULT_FLUSH_INTERVAL_MS);
     this.timeoutMs = Math.max(100, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
@@ -2318,7 +2339,7 @@ export class BaaSRuntime {
     }
 
     if (options.required && !this.enabled) {
-      throw new Error("BAAS_RUNTIME_URL and BAAS_RUNTIME_TOKEN are required for this runtime");
+      throw new Error("BAKKIE_RUNTIME_URL and BAKKIE_RUNTIME_TOKEN (or BAAS_RUNTIME_URL and BAAS_RUNTIME_TOKEN) are required for this runtime");
     }
 
     this.metrics = {
@@ -2533,7 +2554,7 @@ export class BaaSRuntime {
       const userRoleCatalog = await this.userRoleCatalog();
       const payload: Record<string, unknown> = {
         runtime_name: this.service,
-        sdk_name: "@dutchwebservices/baas-runtime",
+        sdk_name: SDK_NAME,
         sdk_version: VERSION,
         capabilities,
         capability_manifest_version: 1,
@@ -3294,7 +3315,7 @@ export class BaaSRuntime {
         signal: controller.signal,
         headers: {
           Authorization: `Bearer ${this.token}`,
-          "X-Baas-SDK": "@dutchwebservices/baas-runtime",
+          "X-Baas-SDK": SDK_NAME,
           "X-Baas-SDK-Version": VERSION,
           ...(init.headers ?? {}),
         },
@@ -3312,6 +3333,11 @@ export class BaaSRuntime {
     }
   }
 }
+
+/** Same as createBaasRuntime; the name the Bakkie docs use. */
+export const createBakkieRuntime = (options: BaaSRuntimeOptions = {}): BaaSRuntime => createBaasRuntime(options);
+export { BaaSRuntime as BakkieRuntime };
+export type { BaaSRuntimeOptions as BakkieRuntimeOptions };
 
 export function createBaasRuntime(options: BaaSRuntimeOptions = {}): BaaSRuntime {
   return new BaaSRuntime(options);

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Bakkie TypeScript Integration"
+  short_description: "Integrate TypeScript apps and connected runtime adapters with Bakkie"
+  default_prompt: "Use $bakkie-typescript-integration to add Bakkie data, auth, storage, realtime, functions, Cron, and safe own-runtime adapters to this TypeScript application."

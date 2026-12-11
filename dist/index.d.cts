@@ -79,7 +79,10 @@ interface TokenStorage {
 }
 type AccessTokenSource = string | undefined | (() => string | undefined | Promise<string | undefined>);
 interface BaaSClientOptions {
-    /** Generated runtime URL. Defaults to BAAS_APP_URL, BAAS_URL, VITE_BAAS_URL, or NEXT_PUBLIC_BAAS_URL. */
+    /**
+     * Generated runtime URL. Defaults to BAKKIE_APP_URL, BAKKIE_URL, VITE_BAKKIE_URL or
+     * NEXT_PUBLIC_BAKKIE_URL, then the older BAAS_APP_URL, BAAS_URL, VITE_BAAS_URL or NEXT_PUBLIC_BAAS_URL.
+     */
     url?: string;
     /** Initial bearer token or an async function that supplies the current token. */
     accessToken?: AccessTokenSource;
@@ -158,6 +161,8 @@ interface EntityCollection<T extends EntityData = EntityData> {
         ok: true;
     }>;
 }
+/** Package name, sent with every request and reported to the dashboard. */
+declare const SDK_NAME = "bakkie";
 declare class BaaSClient {
     readonly url: string;
     readonly auth: {
@@ -263,10 +268,12 @@ declare class BaaSClient {
 declare function createBaasClient(options?: BaaSClientOptions): BaaSClient;
 
 /**
- * BaaS Runtime SDK.  It has no runtime dependencies and is safe to use in
- * Node 18+ servers, including applications that are not hosted by BaaS.
+ * Bakkie SDK (formerly the BaaS Runtime SDK, @dutchwebservices/baas-runtime).
+ * It has no runtime dependencies and is safe to use in Node 18+ servers,
+ * including applications that are not hosted by Bakkie. The older BaaS names
+ * (createBaasClient, BAAS_URL, ...) keep working next to the Bakkie names.
  */
-declare const VERSION = "0.6.10";
+declare const VERSION = "0.7.0";
 
 type JsonPrimitive = string | number | boolean | null;
 type JsonValue = JsonPrimitive | JsonValue[] | {
@@ -786,9 +793,9 @@ interface RuntimeIntegrationManifestEntry {
     operations?: string[];
 }
 interface BaaSRuntimeOptions {
-    /** Control-plane API URL. Defaults to BAAS_RUNTIME_URL then BAAS_API_URL. */
+    /** Control-plane API URL. Defaults to BAKKIE_RUNTIME_URL, BAKKIE_API_URL, BAAS_RUNTIME_URL, then BAAS_API_URL. */
     endpoint?: string;
-    /** Project-scoped runtime credential. Defaults to BAAS_RUNTIME_TOKEN. */
+    /** Project-scoped runtime credential. Defaults to BAKKIE_RUNTIME_TOKEN, then BAAS_RUNTIME_TOKEN. */
     token?: string;
     /** A readable name shown on the project connection page. */
     service?: string;
@@ -938,6 +945,9 @@ declare class BaaSRuntime {
     private request;
     private reportError;
 }
+/** Same as createBaasRuntime; the name the Bakkie docs use. */
+declare const createBakkieRuntime: (options?: BaaSRuntimeOptions) => BaaSRuntime;
+
 declare function createBaasRuntime(options?: BaaSRuntimeOptions): BaaSRuntime;
 
-export { type AccessTokenSource, type AuthSession, BaaSClient, type BaaSClientOptions, BaaSError, type BaaSRequestOptions, BaaSRuntime, type BaaSRuntimeOptions, type ConnectedRuntimeCacheEntry, type ConnectedRuntimeCacheEntrySummary, type ConnectedRuntimeCronSchedule, type ConnectedRuntimeCronTarget, type ConnectedRuntimeEventChannel, type ConnectedRuntimeEventStreamRecord, type ConnectedRuntimeFunction, type ConnectedRuntimeLogEntry, type ConnectedRuntimeLogSource, type ConnectedRuntimeServiceAccount, type ConnectedRuntimeServiceAccountCreateInput, type ConnectedRuntimeUser, type ConnectedRuntimeUserCreateInput, type ConnectedRuntimeWebhookEventType, type ConnectedRuntimeWebhookSubscription, type ConnectedStorageObject, type EntityCollection, type EntityData, type EntityDocument, type EntityListOptions, type EventListOptions, type FunctionInvokeOptions, type HttpMiddleware, type JsonPrimitive, type JsonValue, type LogLevel, type MachineToken, type MetricKind, type Next, RUNTIME_INTEGRATION_CAPABILITIES, type RealtimeSubscription, type RealtimeSubscriptionOptions, type RequestLike, type ResponseLike, type RuntimeCacheAdapter, type RuntimeCacheClearInput, type RuntimeCacheListInput, type RuntimeCacheListResult, type RuntimeCacheSetInput, type RuntimeCronAdapter, type RuntimeCronCreateInput, type RuntimeCronLastRunStatus, type RuntimeCronRunResult, type RuntimeCronRunStatus, type RuntimeCronTargetReference, type RuntimeCronTargetType, type RuntimeCronUpdateInput, type RuntimeEvent, type RuntimeEventStreamAdapter, type RuntimeEventStreamConnection, type RuntimeEventStreamListInput, type RuntimeEventStreamListResult, type RuntimeEventStreamPublishInput, type RuntimeFunctionAuthMode, type RuntimeFunctionInvocationResult, type RuntimeFunctionInvokeInput, type RuntimeFunctionRateLimit, type RuntimeFunctionUpdateInput, type RuntimeFunctionsAdapter, type RuntimeIntegrationCapability, type RuntimeIntegrationManifestEntry, type RuntimeIntegrationProbe, type RuntimeIntegrationProbes, type RuntimeLogsAdapter, type RuntimeLogsQueryInput, type RuntimeLogsQueryResult, type RuntimeObjectStorageAdapter, type RuntimeSchemaAdapter, type RuntimeSchemaApplyInput, type RuntimeSchemaCollection, type RuntimeSchemaDocument, type RuntimeSchemaField, type RuntimeSchemaFieldType, type RuntimeSchemaRelationKind, type RuntimeSchemaRelationOnDelete, type RuntimeSchemaSnapshot, type RuntimeServiceAccountAdapter, type RuntimeSettings, type RuntimeStorageListInput, type RuntimeStorageReadResult, type RuntimeStorageWriteInput, type RuntimeUser, type RuntimeUserAdapter, type RuntimeUserRoleOption, type RuntimeWebhookCreateInput, type RuntimeWebhookCreateResult, type RuntimeWebhookDeliveryStatus, type RuntimeWebhookRetryResult, type RuntimeWebhookUpdateInput, type RuntimeWebhooksAdapter, type StorageListOptions, type StorageObject, type TokenStorage, VERSION, type WebhookCreateInput, type WebhookSubscription, createBaasClient, createBaasRuntime, validateRuntimeSchemaDocument };
+export { type AccessTokenSource, type AuthSession, BaaSClient, type BaaSClientOptions, BaaSError, type BaaSRequestOptions, BaaSRuntime, type BaaSRuntimeOptions, BaaSClient as BakkieClient, type BaaSClientOptions as BakkieClientOptions, BaaSError as BakkieError, type BaaSRequestOptions as BakkieRequestOptions, BaaSRuntime as BakkieRuntime, type BaaSRuntimeOptions as BakkieRuntimeOptions, type ConnectedRuntimeCacheEntry, type ConnectedRuntimeCacheEntrySummary, type ConnectedRuntimeCronSchedule, type ConnectedRuntimeCronTarget, type ConnectedRuntimeEventChannel, type ConnectedRuntimeEventStreamRecord, type ConnectedRuntimeFunction, type ConnectedRuntimeLogEntry, type ConnectedRuntimeLogSource, type ConnectedRuntimeServiceAccount, type ConnectedRuntimeServiceAccountCreateInput, type ConnectedRuntimeUser, type ConnectedRuntimeUserCreateInput, type ConnectedRuntimeWebhookEventType, type ConnectedRuntimeWebhookSubscription, type ConnectedStorageObject, type EntityCollection, type EntityData, type EntityDocument, type EntityListOptions, type EventListOptions, type FunctionInvokeOptions, type HttpMiddleware, type JsonPrimitive, type JsonValue, type LogLevel, type MachineToken, type MetricKind, type Next, RUNTIME_INTEGRATION_CAPABILITIES, type RealtimeSubscription, type RealtimeSubscriptionOptions, type RequestLike, type ResponseLike, type RuntimeCacheAdapter, type RuntimeCacheClearInput, type RuntimeCacheListInput, type RuntimeCacheListResult, type RuntimeCacheSetInput, type RuntimeCronAdapter, type RuntimeCronCreateInput, type RuntimeCronLastRunStatus, type RuntimeCronRunResult, type RuntimeCronRunStatus, type RuntimeCronTargetReference, type RuntimeCronTargetType, type RuntimeCronUpdateInput, type RuntimeEvent, type RuntimeEventStreamAdapter, type RuntimeEventStreamConnection, type RuntimeEventStreamListInput, type RuntimeEventStreamListResult, type RuntimeEventStreamPublishInput, type RuntimeFunctionAuthMode, type RuntimeFunctionInvocationResult, type RuntimeFunctionInvokeInput, type RuntimeFunctionRateLimit, type RuntimeFunctionUpdateInput, type RuntimeFunctionsAdapter, type RuntimeIntegrationCapability, type RuntimeIntegrationManifestEntry, type RuntimeIntegrationProbe, type RuntimeIntegrationProbes, type RuntimeLogsAdapter, type RuntimeLogsQueryInput, type RuntimeLogsQueryResult, type RuntimeObjectStorageAdapter, type RuntimeSchemaAdapter, type RuntimeSchemaApplyInput, type RuntimeSchemaCollection, type RuntimeSchemaDocument, type RuntimeSchemaField, type RuntimeSchemaFieldType, type RuntimeSchemaRelationKind, type RuntimeSchemaRelationOnDelete, type RuntimeSchemaSnapshot, type RuntimeServiceAccountAdapter, type RuntimeSettings, type RuntimeStorageListInput, type RuntimeStorageReadResult, type RuntimeStorageWriteInput, type RuntimeUser, type RuntimeUserAdapter, type RuntimeUserRoleOption, type RuntimeWebhookCreateInput, type RuntimeWebhookCreateResult, type RuntimeWebhookDeliveryStatus, type RuntimeWebhookRetryResult, type RuntimeWebhookUpdateInput, type RuntimeWebhooksAdapter, SDK_NAME, type StorageListOptions, type StorageObject, type TokenStorage, VERSION, type WebhookCreateInput, type WebhookSubscription, createBaasClient, createBaasRuntime, createBaasClient as createBakkieClient, createBakkieRuntime, validateRuntimeSchemaDocument };

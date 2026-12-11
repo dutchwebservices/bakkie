@@ -90,7 +90,10 @@ export interface TokenStorage {
 export type AccessTokenSource = string | undefined | (() => string | undefined | Promise<string | undefined>);
 
 export interface BaaSClientOptions {
-  /** Generated runtime URL. Defaults to BAAS_APP_URL, BAAS_URL, VITE_BAAS_URL, or NEXT_PUBLIC_BAAS_URL. */
+  /**
+   * Generated runtime URL. Defaults to BAKKIE_APP_URL, BAKKIE_URL, VITE_BAKKIE_URL or
+   * NEXT_PUBLIC_BAKKIE_URL, then the older BAAS_APP_URL, BAAS_URL, VITE_BAAS_URL or NEXT_PUBLIC_BAAS_URL.
+   */
   url?: string;
   /** Initial bearer token or an async function that supplies the current token. */
   accessToken?: AccessTokenSource;
@@ -187,6 +190,18 @@ function processEnv(name: string): string | undefined {
   };
   return candidate.process?.env?.[name];
 }
+
+/** The first of these environment variables that is set. */
+function firstEnv(...names: string[]): string | undefined {
+  for (const name of names) {
+    const value = processEnv(name);
+    if (value) return value;
+  }
+  return undefined;
+}
+
+/** Package name, sent with every request and reported to the dashboard. */
+export const SDK_NAME = "bakkie";
 
 function normalizedUrl(value: string | undefined): string | undefined {
   const raw = value?.trim().replace(/\/+$/, "");
@@ -310,11 +325,13 @@ export class BaaSClient {
 
   constructor(options: BaaSClientOptions = {}) {
     const url = normalizedUrl(
-      options.url ?? processEnv("BAAS_APP_URL") ?? processEnv("BAAS_URL") ?? processEnv("VITE_BAAS_URL") ?? processEnv("NEXT_PUBLIC_BAAS_URL"),
+      options.url ??
+        firstEnv("BAKKIE_APP_URL", "BAKKIE_URL", "VITE_BAKKIE_URL", "NEXT_PUBLIC_BAKKIE_URL") ??
+        firstEnv("BAAS_APP_URL", "BAAS_URL", "VITE_BAAS_URL", "NEXT_PUBLIC_BAAS_URL"),
     );
-    if (!url) throw new Error("A generated runtime URL is required. Pass url or set BAAS_URL.");
+    if (!url) throw new Error("A generated runtime URL is required. Pass url or set BAKKIE_URL.");
     this.url = url;
-    this.fetchImpl = options.fetch ?? globalThis.fetch;
+    this.fetchImpl = options.fetch ?? globalThis.fetch?.bind(globalThis);
     this.tokenSource = options.accessToken;
     this.storageAdapter = resolveStorage(options);
     this.storageKey = options.storageKey ?? `baas.session.${this.url}`;
@@ -387,7 +404,7 @@ export class BaaSClient {
       const token = await this.getAccessToken();
       if (token && !headers.has("authorization")) headers.set("authorization", `Bearer ${token}`);
     }
-    headers.set("x-baas-sdk", "@dutchwebservices/baas-runtime");
+    headers.set("x-baas-sdk", SDK_NAME);
     const response = await this.fetchImpl(this.resolve(path), {
       method: options.method ?? "GET",
       headers,
